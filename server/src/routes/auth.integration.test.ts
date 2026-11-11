@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app, databaseAvailable, registerUser, resetDatabase } from '../test/helpers.js';
 import { prisma } from '../db.js';
+import { hashToken } from '../auth/session.js';
 
 const hasDb = await databaseAvailable();
 
@@ -228,6 +229,131 @@ describe.skipIf(!hasDb)('auth (needs a database)', () => {
         .post('/api/auth/login')
         .send({ email: user.email, password: user.password })
         .expect(401);
+    });
+  });
+
+  describe('POST /api/auth/reset-password', () => {
+    /**
+     * Only the hash of a reset token is stored, so a test cannot read one back
+     * out of the database. It plants a known token instead, which is also how
+     * it can control expiry.
+     */
+    async function plantToken(
+      userId: string,
+      { token = `reset-${Math.random().toString(36).slice(2)}`, expiresInMs = 60 * 60 * 1000 } = {},
+    ) {
+      await prisma.passwordResetToken.create({
+        data: {
+          userId,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + expiresInMs),
+        },
+      });
+      return token;
+    }
+
+    it('sets the new password and signs every old session out', async () => {
+      const instance = app();
+      const user = await registerUser(instance);
+      const token = await plantToken(user.id);
+
+      await user.agent.get('/api/auth/me').expect(200);
+
+      const res = await request(instance)
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'a-replacement-password' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.id).toBe(user.id);
+
+      // The session that existed before the reset is gone.
+      await user.agent.get('/api/auth/me').expect(401);
+
+      await request(instance)
+        .post('/api/auth/login')
+        .send({ email: user.email, password: 'a-replacement-password' })
+        .expect(200);
+      await request(instance)
+        .post('/api/auth/login')
+        .send({ email: user.email, password: user.password })
+        .expect(401);
+    });
+
+    it('refuses the same token a second time', async () => {
+      const instance = app();
+      const user = await registerUser(instance);
+      const token = await plantToken(user.id);
+
+      await request(instance)
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'first-replacement-password' })
+        .expect(200);
+
+      const second = await request(instance)
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'second-replacement-password' });
+
+      expect(second.status).toBe(400);
+
+      // And the second password never took effect.
+      await request(instance)
+        .post('/api/auth/login')
+        .send({ email: user.email, password: 'second-replacement-password' })
+        .expect(401);
+    });
+
+    it('lets only one of two simultaneous uses through', async () => {
+      const instance = app();
+      const user = await registerUser(instance);
+      const token = await plantToken(user.id);
+
+      // The check and the write are one conditional update, so exactly one of
+      // these can win however they interleave.
+      const results = await Promise.all([
+        request(instance)
+          .post('/api/auth/reset-password')
+          .send({ token, password: 'race-one-password' }),
+        request(instance)
+          .post('/api/auth/reset-password')
+          .send({ token, password: 'race-two-password' }),
+      ]);
+
+      const statuses = results.map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 400]);
+    });
+
+    it('refuses an expired token', async () => {
+      const instance = app();
+      const user = await registerUser(instance);
+      const token = await plantToken(user.id, { expiresInMs: -1000 });
+
+      const res = await request(instance)
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'a-replacement-password' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses an unknown token', async () => {
+      const res = await request(app())
+        .post('/api/auth/reset-password')
+        .send({ token: 'a-token-that-was-never-issued', password: 'a-replacement-password' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('will not revive a closed account', async () => {
+      const instance = app();
+      const user = await registerUser(instance);
+      const token = await plantToken(user.id);
+
+      await prisma.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
+
+      const res = await request(instance)
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'a-replacement-password' });
+
+      expect(res.status).toBe(400);
     });
   });
 });

@@ -198,33 +198,45 @@ export function authRouter(config: Env): Router {
     validateBody(resetPasswordRequestSchema),
     handler(async (req, res) => {
       const { token, password } = req.body as { token: string; password: string };
+      const tokenHash = hashToken(token);
 
-      const row = await prisma.passwordResetToken.findUnique({
-        where: { tokenHash: hashToken(token) },
-        include: { user: true },
+      // Hashing is slow, so do it before opening the transaction rather than
+      // holding row locks for the duration.
+      const passwordHash = await hashPassword(password);
+
+      const expired = AppError.validation(
+        'This link has expired or has already been used. Please request a new one.',
+      );
+
+      const user = await prisma.$transaction(async (tx) => {
+        // Claim the token with a conditional write rather than reading it and
+        // then trusting what was read: the condition is evaluated by the
+        // database, so of two requests arriving together exactly one updates a
+        // row. Checking first and updating after would let both through.
+        const claimed = await tx.passwordResetToken.updateMany({
+          where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
+          data: { usedAt: new Date() },
+        });
+
+        if (claimed.count !== 1) throw expired;
+
+        const row = await tx.passwordResetToken.findUniqueOrThrow({
+          where: { tokenHash },
+          include: { user: true },
+        });
+
+        // A closed account must not be revivable through a stale reset link.
+        if (row.user.deletedAt !== null) throw expired;
+
+        await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
+        // Everything signed in with the old password stops working.
+        await tx.session.deleteMany({ where: { userId: row.userId } });
+
+        return row.user;
       });
 
-      if (!row || row.usedAt !== null || row.expiresAt.getTime() <= Date.now()) {
-        throw AppError.validation(
-          'This link has expired or has already been used. Please request a new one.',
-        );
-      }
-
-      await prisma.$transaction([
-        prisma.user.update({
-          where: { id: row.userId },
-          data: { passwordHash: await hashPassword(password) },
-        }),
-        prisma.passwordResetToken.update({
-          where: { id: row.id },
-          data: { usedAt: new Date() },
-        }),
-        // Everything else signed in with the old password stops working.
-        prisma.session.deleteMany({ where: { userId: row.userId } }),
-      ]);
-
       const { token: sessionToken } = await createSession(
-        row.userId,
+        user.id,
         config.SESSION_TTL_DAYS,
         req.get('user-agent'),
       );
@@ -232,10 +244,10 @@ export function authRouter(config: Env): Router {
 
       res.json(
         toCurrentUser({
-          id: row.user.id,
-          name: row.user.name,
-          email: row.user.email,
-          createdAt: row.user.createdAt,
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          createdAt: user.createdAt,
         }),
       );
     }),
@@ -243,6 +255,10 @@ export function authRouter(config: Env): Router {
 
   router.post(
     '/change-password',
+    // Verifying the current password costs one scrypt hash, so this is both a
+    // guess-the-password endpoint for anyone holding a stolen session cookie
+    // and a cheap way to burn server CPU. Rate limited for both reasons.
+    authRateLimiter,
     requireAuth,
     validateBody(changePasswordRequestSchema),
     handler(async (req, res) => {
