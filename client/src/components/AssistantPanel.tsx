@@ -28,10 +28,22 @@ export interface AssistantPanelProps {
   documentId: string | null;
   passage: string;
   isSelection: boolean;
+  /** Offsets of the selection in the document, when there is one. */
+  selectionRange: { start: number; end: number } | null;
+  onHighlighted: () => void;
   onClose: () => void;
 }
 
-export function AssistantPanel({ documentId, passage, isSelection, onClose }: AssistantPanelProps) {
+export function AssistantPanel({
+  documentId,
+  passage,
+  isSelection,
+  selectionRange,
+  onHighlighted,
+  onClose,
+}: AssistantPanelProps) {
+  const [highlighting, setHighlighting] = useState(false);
+  const [highlighted, setHighlighted] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +100,43 @@ export function AssistantPanel({ documentId, passage, isSelection, onClose }: As
       </div>
 
       <div className="flex flex-wrap gap-2">
+        {isSelection && selectionRange && documentId && (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            disabled={highlighting || highlighted}
+            onClick={() => {
+              setHighlighting(true);
+              setError(null);
+
+              void api(API.annotations.create, {
+                method: 'POST',
+                body: {
+                  documentId,
+                  startOffset: selectionRange.start,
+                  endOffset: selectionRange.end,
+                  quotedText: passage.slice(0, 2000),
+                  color: '#ffd166',
+                },
+              })
+                .then(() => {
+                  setHighlighted(true);
+                  onHighlighted();
+                })
+                .catch((cause: unknown) => {
+                  setError(
+                    cause instanceof ApiRequestError
+                      ? cause.message
+                      : 'We could not save that highlight.',
+                  );
+                })
+                .finally(() => setHighlighting(false));
+            }}
+          >
+            {highlighted ? 'Highlighted' : highlighting ? 'Saving…' : 'Highlight'}
+          </button>
+        )}
+
         <button
           type="button"
           className="btn"

@@ -28,3 +28,8 @@ test-results/
 
 # Local throwaway PostgreSQL (npm run db:local)
 .local-postgres/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

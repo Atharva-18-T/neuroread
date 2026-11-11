@@ -59,7 +59,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 Create the database tables, and a demo account to look at:
 
 ```bash
-npm run db:push
+npm run db:deploy
 ```
 
 ```bash
@@ -92,12 +92,15 @@ API key to run.
 | `npm run dev`         | API and client together, both watching                |
 | `npm run build`       | Production client build into `client/dist`            |
 | `npm start`           | Production server, serving that build from one origin |
-| `npm test`            | Unit and integration tests (vitest)                   |
+| `npm test`            | Unit, integration and structural a11y tests (vitest)  |
+| `npm run test:a11y`   | Full browser accessibility audit (needs the app up)   |
 | `npm run typecheck`   | `tsc --noEmit` across all three workspaces            |
 | `npm run lint`        | ESLint, including `jsx-a11y` accessibility rules      |
 | `npm run format`      | Prettier, write                                       |
 | `npm run verify`      | Everything CI runs, in one command                    |
-| `npm run db:migrate`  | Apply Prisma migrations                               |
+| `npm run db:migrate`  | Create a new migration while developing               |
+| `npm run db:deploy`   | Apply existing migrations (what a deploy runs)        |
+| `npm run db:status`   | Show which migrations the database has                |
 | `npm run db:studio`   | Browse the database                                   |
 | `npm run db:validate` | Check the schema without connecting                   |
 

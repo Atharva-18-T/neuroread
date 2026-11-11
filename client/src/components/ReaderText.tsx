@@ -1,5 +1,10 @@
 import { memo, useMemo } from 'react';
-import { hyphenateWord, type ParagraphRange, type TextRange } from '@neuroread/shared';
+import {
+  hyphenateWord,
+  type Annotation,
+  type ParagraphRange,
+  type TextRange,
+} from '@neuroread/shared';
 
 /**
  * The reading surface.
@@ -19,6 +24,8 @@ export interface ReaderTextProps {
   activeWord: number | null;
   syllableSplit: boolean;
   fixationBold: boolean;
+  /** Saved highlights, drawn behind the words they cover. */
+  highlights?: Annotation[];
   onWordClick?: (word: string) => void;
 }
 
@@ -40,14 +47,18 @@ function fixationSplit(display: string): [string, string] {
 const Word = memo(function Word({
   word,
   isActive,
+  highlightColor,
   syllableSplit,
   fixationBold,
   onWordClick,
 }: {
   word: TextRange;
   isActive: boolean;
+  highlightColor?: string;
   syllableSplit: boolean;
   fixationBold: boolean;
+  /** Saved highlights, drawn behind the words they cover. */
+  highlights?: Annotation[];
   onWordClick?: (word: string) => void;
 }) {
   const display =
@@ -69,7 +80,11 @@ const Word = memo(function Word({
   // several thousand tab stops in the way of reading the page.
   if (!onWordClick) {
     return (
-      <span className="nr-word" data-spoken={isActive ? 'true' : undefined}>
+      <span
+        className="nr-word"
+        data-spoken={isActive ? 'true' : undefined}
+        style={highlightColor && !isActive ? { background: highlightColor } : undefined}
+      >
         {content}
       </span>
     );
@@ -95,6 +110,7 @@ export const ReaderText = memo(function ReaderText({
   activeWord,
   syllableSplit,
   fixationBold,
+  highlights = [],
   onWordClick,
 }: ReaderTextProps) {
   // Global sentence numbering, so speech and rendering agree on indices.
@@ -124,6 +140,9 @@ export const ReaderText = memo(function ReaderText({
                 data-spoken={isActive ? 'true' : undefined}
               >
                 {sentence.words.map((word, wordIndex) => {
+                  const covering = highlights.find(
+                    (mark) => word.start >= mark.startOffset && word.end <= mark.endOffset,
+                  );
                   const gap = sentence.text.slice(
                     (sentence.words[wordIndex - 1]?.end ?? sentence.start) - sentence.start,
                     word.start - sentence.start,
@@ -134,6 +153,7 @@ export const ReaderText = memo(function ReaderText({
                       {gap}
                       <Word
                         word={word}
+                        highlightColor={covering?.color}
                         isActive={isActive && wordIndex === activeWord}
                         syllableSplit={syllableSplit}
                         fixationBold={fixationBold}

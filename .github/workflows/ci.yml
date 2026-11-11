@@ -64,10 +64,11 @@ jobs:
       - name: Validate database schema
         run: npm run db:validate
 
-      # No migration history yet (it needs a dev database to generate). db push
-      # builds the schema directly, which is all a throwaway test database needs.
-      - name: Create the test schema
-        run: npx prisma db push --schema server/prisma/schema.prisma --skip-generate
+      # The same migrations that will run in production, so CI exercises the
+      # path a deploy takes rather than a shortcut that only works on an empty
+      # database.
+      - name: Apply migrations to the test database
+        run: npm run db:deploy
 
       - name: Unit and integration tests
         run: npm test

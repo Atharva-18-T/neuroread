@@ -8,7 +8,11 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['shared/src/**/*.test.ts', 'server/src/**/*.test.ts', 'client/src/**/*.test.ts'],
+    include: [
+      'shared/src/**/*.test.ts',
+      'server/src/**/*.test.ts',
+      'client/src/**/*.test.{ts,tsx}',
+    ],
     environment: 'node',
     reporters: 'default',
     setupFiles: ['./server/src/test/env-setup.ts'],

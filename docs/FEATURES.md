@@ -48,6 +48,27 @@ compared with anyone else. Badges are derived from activity on the way out
 rather than stored, so one cannot drift out of step with what actually
 happened.
 
+## Highlights and notes
+
+Added after the feature audit found `/api/annotations` declared in the shared
+API map and written up in the API contract while no router existed — anything
+calling it got a 404. Select a passage in the reader and choose **Highlight**;
+saved highlights are drawn behind the words on the next open.
+
+## Accessibility: what is checked, and how
+
+Two layers, because neither covers the other.
+
+`npm test` runs axe against the reading surface in jsdom on every push. jsdom
+has no layout engine, so this catches the structural family — controls with no
+accessible name, handlers the keyboard cannot reach, invalid ARIA — which is
+the family that has actually bitten this project. Colour contrast is pinned
+separately by unit tests against the shipped themes.
+
+`npm run test:a11y` runs the full audit in a real browser across every page,
+in light and dark, plus keyboard checks. It needs the application running and
+a browser Playwright can launch, so it is not part of `npm test`.
+
 ## What is deliberately not here
 
 Nothing that would amount to assessing or labelling the reader. No dyslexia

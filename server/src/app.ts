@@ -6,6 +6,7 @@ import { errorHandler, notFoundHandler } from './http/errors.js';
 import { attachUser } from './http/middleware.js';
 import { aiRouter } from './routes/ai.js';
 import { analyticsRouter } from './routes/analytics.js';
+import { annotationsRouter } from './routes/annotations.js';
 import { authRouter } from './routes/auth.js';
 import { documentsRouter } from './routes/documents.js';
 import { practiceRouter } from './routes/practice.js';
@@ -67,6 +68,7 @@ export function createApp(config: Env): Express {
   app.use('/api/auth', authRouter(config));
   app.use('/api/preferences', preferencesRouter());
   app.use('/api/documents', documentsRouter());
+  app.use('/api/annotations', annotationsRouter());
   app.use('/api/ai', aiRouter(config));
   app.use('/api/practice', practiceRouter());
   app.use('/api/analytics', analyticsRouter());

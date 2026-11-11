@@ -6,6 +6,7 @@ import {
   API,
   paragraphRanges,
   readingEaseLabel,
+  type Annotation,
   type DocumentDetail,
   type SentenceRange,
 } from '@neuroread/shared';
@@ -31,6 +32,7 @@ export function ReaderPage() {
   const [detectedMode, setDetectedMode] = useState<'WORD' | 'SENTENCE' | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selection, setSelection] = useState('');
+  const [selectionRange, setSelectionRange] = useState<{ start: number; end: number } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
 
   const { data, isPending, error } = useQuery({
@@ -39,6 +41,18 @@ export function ReaderPage() {
     enabled: Boolean(documentId),
     retry: false,
   });
+
+  const { data: highlightData, refetch: refetchHighlights } = useQuery({
+    queryKey: ['annotations', documentId],
+    queryFn: () =>
+      api<{ annotations: Annotation[] }>(API.annotations.list, {
+        query: { documentId: documentId as string },
+      }),
+    enabled: Boolean(documentId),
+    retry: false,
+  });
+
+  const highlights = highlightData?.annotations ?? [];
 
   const paragraphs = useMemo(() => (data ? paragraphRanges(data.extractedText) : []), [data]);
 
@@ -172,15 +186,25 @@ export function ReaderPage() {
 
       const text = selected.toString().trim();
       const within = selected.anchorNode && surfaceRef.current?.contains(selected.anchorNode);
-      if (text.length > 0 && within) setSelection(text);
+      if (text.length === 0 || !within) return;
+
+      setSelection(text);
+
+      // Offsets are found by searching the source text for the selected
+      // string. The rendered spans carry syllable hyphens and fixation
+      // wrappers, so walking the DOM would give offsets that do not match
+      // what is stored.
+      const found = data?.extractedText.indexOf(text) ?? -1;
+      setSelectionRange(found === -1 ? null : { start: found, end: found + text.length });
     };
 
     document.addEventListener('selectionchange', onSelectionChange);
     return () => document.removeEventListener('selectionchange', onSelectionChange);
-  }, []);
+  }, [data]);
 
   const askAboutWord = useCallback((word: string) => {
     setSelection(word);
+    setSelectionRange(null);
     setPanelOpen(true);
   }, []);
 
@@ -288,6 +312,7 @@ export function ReaderPage() {
               activeWord={activeWord}
               syllableSplit={prefs.syllableSplit}
               fixationBold={prefs.fixationBold}
+              highlights={highlights}
               onWordClick={askAboutWord}
             />
           </div>
@@ -426,6 +451,8 @@ export function ReaderPage() {
             documentId={documentId ?? null}
             passage={selection || data.extractedText.slice(0, 4000)}
             isSelection={selection.length > 0}
+            selectionRange={selectionRange}
+            onHighlighted={() => void refetchHighlights()}
             onClose={() => setPanelOpen(false)}
           />
         )}
