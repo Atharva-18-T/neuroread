@@ -158,6 +158,40 @@ describe.skipIf(!hasDb)('practice privacy (needs a database)', () => {
     expect(res.body.nextDueAt).toBeTruthy();
   });
 
+  it('refuses to grade an exercise that belongs to nobody', async () => {
+    // Exercises gained an owner late, so rows written before that have no
+    // userId and no documentId. Treating "no owner" as "everybody's" would
+    // have let this leak survive the fix: the payload still holds whichever
+    // reader's vocabulary built it.
+    const ownerless = await prisma.practiceExercise.create({
+      data: {
+        type: 'WORD_RECOGNITION',
+        prompt: 'thorough',
+        payloadJson: { word: 'thorough', options: ['thorough', 'surgeon', 'clinical', 'patient'] },
+        difficulty: 2,
+        source: 'SEEDED',
+      },
+    });
+
+    const session = await bob.agent
+      .post('/api/practice/sessions')
+      .send({ exerciseCount: 5 })
+      .expect(201);
+
+    const res = await bob.agent.post('/api/practice/attempts').send({
+      exerciseId: ownerless.id,
+      practiceSessionId: session.body.session.id,
+      response: 'thorough',
+      timeMs: 1200,
+      quality: 0,
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body.correctAnswer).toBeUndefined();
+
+    await prisma.practiceExercise.delete({ where: { id: ownerless.id } });
+  });
+
   it('keeps a deleted reader’s exercises from outliving them', async () => {
     const temp = await registerUser(instance, 'Temporary');
     await createDocument(temp, 'Throwaway', 'The thorough inspector checked everything twice.');

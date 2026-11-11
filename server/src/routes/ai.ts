@@ -52,27 +52,37 @@ export function aiRouter(config: Env): Router {
    * survive, however they interleave.
    */
   async function run<T>(userId: string, kind: AiKind, work: () => Promise<T>): Promise<T> {
-    const reservation = await prisma.aiUsageLog.create({
-      data: { userId, kind, provider: provider.name, status: 'PENDING', latencyMs: 0 },
+    // Counting and reserving happen together, under a lock held for this
+    // reader only. Ordering by a sequence number was not enough: the number is
+    // handed out before the row is committed, so a request holding a higher
+    // one can still run its count while the lower one is invisible, and both
+    // proceed. Other readers are not blocked; the lock key is the user.
+    const reservation = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+
+      const used = await tx.aiUsageLog.count({
+        where: {
+          userId,
+          // A refused request never reached the provider, so it costs nothing
+          // and must not count. An errored one did, so it does.
+          status: { in: ['PENDING', 'SUCCESS', 'ERROR'] },
+          createdAt: { gt: new Date(Date.now() - HOUR_MS) },
+        },
+      });
+
+      if (used >= config.AI_REQUESTS_PER_HOUR) return null;
+
+      return tx.aiUsageLog.create({
+        data: { userId, kind, provider: provider.name, status: 'PENDING', latencyMs: 0 },
+      });
     });
 
-    const earlier = await prisma.aiUsageLog.count({
-      where: {
-        userId,
-        // A refused request never reached the provider, so it costs nothing
-        // and must not count. An errored one did, so it does.
-        status: { in: ['PENDING', 'SUCCESS', 'ERROR'] },
-        createdAt: { gt: new Date(Date.now() - HOUR_MS) },
-        // Ordered by the sequence, not the timestamp. Two inserts in the same
-        // instant get the same createdAt, and then each sees the other as
-        // "not earlier" and both proceed.
-        seq: { lt: reservation.seq },
-      },
-    });
-
-    if (earlier >= config.AI_REQUESTS_PER_HOUR) {
+    if (!reservation) {
+      // Recorded outside the lock, for support and for spotting abuse.
       await prisma.aiUsageLog
-        .update({ where: { id: reservation.id }, data: { status: 'RATE_LIMITED' } })
+        .create({
+          data: { userId, kind, provider: provider.name, status: 'RATE_LIMITED', latencyMs: 0 },
+        })
         .catch(() => undefined);
       throw overBudget();
     }

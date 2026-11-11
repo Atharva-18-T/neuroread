@@ -71,9 +71,10 @@ describe.skipIf(!hasDb)('AI budget (needs a database)', () => {
     const allowed = results.filter((res) => res.status === 200).length;
     const refused = results.filter((res) => res.status === 429).length;
 
-    expect(allowed).toBeLessThanOrEqual(BUDGET);
-    expect(allowed + refused).toBe(10);
-    expect(allowed).toBeGreaterThan(0);
+    // Exactly the budget, not "at most". Reservations are serialised per
+    // reader, so the count is deterministic however the requests interleave.
+    expect(allowed).toBe(BUDGET);
+    expect(refused).toBe(10 - BUDGET);
   });
 
   it('does not charge a refused request against the budget', async () => {

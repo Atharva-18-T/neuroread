@@ -230,15 +230,15 @@ export function practiceRouter(): Router {
         // Scoped by ownership. Without this, submitting someone else's
         // exercise id returns its correct answer, which is a word out of
         // their document.
+        // Every exercise belongs to someone: it is either built for this
+        // reader from their own library, or generated from a document they
+        // own. There is deliberately no "belongs to nobody" case — rows
+        // written before exercises had an owner would have matched it, and
+        // they hold the vocabulary of whoever first practised that word.
         prisma.practiceExercise.findFirst({
           where: {
             id: exerciseId,
-            OR: [
-              { userId: me.id },
-              { document: { userId: me.id, deletedAt: null } },
-              // Generic exercises belong to nobody and are safe to serve.
-              { userId: null, documentId: null },
-            ],
+            OR: [{ userId: me.id }, { document: { userId: me.id, deletedAt: null } }],
           },
         }),
         // Scoped by user: an attempt cannot be filed against someone else's session.
