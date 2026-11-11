@@ -35,16 +35,33 @@ Full plan: [docs/NeuroRead_AI_Project_Plan.md](docs/NeuroRead_AI_Project_Plan.md
 
 ## Getting started
 
-Requires **Node 20 or newer** (developed on 22). Everything else is installed
-by the steps below. Follow them in order.
+Requires **Node 20 or newer** (`node -v` to check). Everything else is
+installed by the steps below. Follow them in order.
 
-### 1. Install
+You do **not** need to install PostgreSQL, and you do **not** need an API key
+or a paid account — the whole application runs offline.
+
+### 1. Clone
+
+```bash
+git clone https://github.com/surajthalange/neuroread-ai.git
+```
+
+```bash
+cd neuroread-ai
+```
+
+### 2. Install
 
 ```bash
 npm install
 ```
 
-### 2. Get a database
+This takes a few minutes and pulls a few hundred megabytes — it downloads a
+PostgreSQL build and a browser for the tests. It looks like it has frozen when
+it has not; let it finish.
+
+### 3. Get a database
 
 No PostgreSQL on your machine? This downloads and runs a real one from inside
 the project — nothing to install, nothing to configure. Give it its own
@@ -54,17 +71,29 @@ terminal and leave it running:
 npm run db:local
 ```
 
-It prints a `DATABASE_URL=` line. Copy that line; step 3 needs it.
+It prints a `DATABASE_URL=` line. Copy that line; the next step needs it.
 
 Prefer a hosted database? The free tier at [Neon](https://neon.tech) or
 [Supabase](https://supabase.com) is plenty. Use the connection string it gives
 you instead.
 
-### 3. Create your settings file
+### 4. Create your settings file
 
-Copy `.env.example` to `.env` in the project root, then set two values in it:
+Copy the example file, on Windows PowerShell:
 
-- `DATABASE_URL` — the line from step 2
+```powershell
+Copy-Item .env.example .env
+```
+
+or on macOS and Linux:
+
+```bash
+cp .env.example .env
+```
+
+Then open `.env` and set two values:
+
+- `DATABASE_URL` — the line from step 3
 - `SESSION_SECRET` — any long random string. To generate one:
 
 ```bash
@@ -73,9 +102,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 `.env` is ignored by git, so your values stay on your machine.
 
-### 4. Create the tables and a demo account
+### 5. Create the tables and a demo account
 
-In a second terminal:
+In a second terminal, leaving the database running in the first:
 
 ```bash
 npm run db:deploy
@@ -85,13 +114,23 @@ npm run db:deploy
 npm run db:seed
 ```
 
-The seed prints the demo email and password to sign in with.
-
-### 5. Run it
+### 6. Run it
 
 ```bash
 npm run dev
 ```
+
+Open <http://localhost:5173> and sign in with the demo account the seed just
+printed:
+
+- **demo@neuroread.test**
+- **read-with-me-today**
+
+It comes with three documents, a fortnight of reading history, words queued
+for practice and some badges earned, so every screen has something real on it.
+
+The client runs on <http://localhost:5173> and the API on
+<http://localhost:4000>.
 
 `AI_PROVIDER` defaults to `mock`, so nothing needs an API key and the whole
 application works with no network.
@@ -108,8 +147,9 @@ application works with no network.
 - **Tests refuse to run** — that is deliberate. They delete every row, so they
   only run against a database whose name contains `test`.
 
-The client is on <http://localhost:5173> and the API on
-<http://localhost:4000>.
+The same steps are in [NeuroRead-Setup-Steps.txt](NeuroRead-Setup-Steps.txt)
+and a Word version beside it, for handing to someone who has not cloned the
+repository yet.
 
 ---
 
