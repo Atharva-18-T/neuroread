@@ -3,3 +3,101 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/**
+ * A small set of component classes, so pages carry layout utilities rather
+ * than twenty repeated style declarations. Everything here resolves to the
+ * design tokens; nothing hard-codes a colour.
+ */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-touch px-5 rounded-md
+           bg-accent text-accent-contrast font-semibold text-base no-underline
+           border border-accent cursor-pointer transition-colors;
+  }
+
+  .btn:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
+
+  .btn:disabled {
+    @apply opacity-60 cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply bg-surface text-accent;
+  }
+
+  .btn-quiet {
+    @apply bg-surface text-ink border-border font-normal;
+  }
+
+  .btn-danger {
+    background: var(--nr-danger);
+    border-color: var(--nr-danger);
+    @apply text-white;
+  }
+
+  .card {
+    @apply bg-surface border border-border rounded-lg p-6;
+  }
+
+  .field-label {
+    @apply block text-sm font-semibold mb-1.5 text-ink;
+  }
+
+  .field-hint {
+    @apply mt-1.5 text-sm text-muted;
+  }
+
+  .input {
+    @apply w-full min-h-touch px-3 rounded-md border border-border bg-surface text-ink text-base;
+  }
+
+  textarea.input {
+    @apply py-3 min-h-0 resize-y leading-relaxed;
+  }
+
+  select.input {
+    @apply pr-2;
+  }
+
+  .alert {
+    @apply rounded-md border px-4 py-3 text-sm leading-relaxed;
+  }
+
+  .alert-error {
+    border-color: #f3c7c3;
+    background: #fdecea;
+    color: #8a1f1a;
+  }
+
+  .alert-note {
+    border-color: #f0d9a0;
+    background: #fff8e6;
+    color: #6b4e00;
+  }
+
+  .nav-link {
+    @apply inline-flex items-center min-h-touch px-3.5 rounded-md text-base
+           text-ink no-underline;
+  }
+
+  .nav-link:hover {
+    @apply bg-bg;
+  }
+
+  /* Tailwind cannot derive an alpha from a raw var() colour, so the tint is
+     mixed here. color-mix also keeps it correct when --nr-accent changes in
+     dark mode. */
+  .nav-link[aria-current='page'] {
+    background: color-mix(in srgb, var(--nr-accent) 12%, transparent);
+    color: var(--nr-accent);
+    font-weight: 600;
+  }
+
+  /* The dashed panel used wherever there is genuinely nothing to show. */
+  .empty-state {
+    @apply bg-surface border border-dashed border-border rounded-lg p-7 text-center;
+  }
+}

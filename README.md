@@ -15,13 +15,14 @@ Final-year B.Tech (CSE) project · Project owner: Atharva Keshavrao Thalange
 
 ## Status
 
-**Milestone 1 of 6 — discovery and design.** The design system, data model and
-API contract are in place; the application screens are built in M2 onward.
+**Milestone 2 of 6 — core platform.** Accounts, sessions, reader preferences
+and pasted documents work end to end. Speech and the focus ruler arrive in M3,
+file import and OCR in M4.
 
 | Milestone | Scope                                                              | State       |
 | --------- | ------------------------------------------------------------------ | ----------- |
-| M1        | Design system, screen map, ER diagram, API contract, repo + CI     | in progress |
-| M2        | Landing, auth, dashboard, reader shell, preferences, first deploy  | not started |
+| M1        | Design system, screen map, ER diagram, API contract, repo + CI     | done        |
+| M2        | Landing, auth, dashboard, reader shell, preferences, first deploy  | in progress |
 | M3        | Text-to-speech, highlighting, focus ruler, syllables, themes       | not started |
 | M4        | PDF/DOCX extraction, OCR, extraction review, library               | not started |
 | M5        | AI simplify/summarize/explain/ask, generated questions, practice   | not started |
@@ -79,7 +80,7 @@ API key to run.
 | `npm run dev`         | API and client together, both watching                |
 | `npm run build`       | Production client build into `client/dist`            |
 | `npm start`           | Production server, serving that build from one origin |
-| `npm test`            | Unit and API tests (vitest)                           |
+| `npm test`            | Unit and integration tests (vitest)                   |
 | `npm run typecheck`   | `tsc --noEmit` across all three workspaces            |
 | `npm run lint`        | ESLint, including `jsx-a11y` accessibility rules      |
 | `npm run format`      | Prettier, write                                       |
@@ -89,6 +90,23 @@ API key to run.
 | `npm run db:validate` | Check the schema without connecting                   |
 
 ---
+
+## Tests and the database
+
+Most tests are pure and need nothing. The ones that prove a reader cannot reach
+another reader's rows do need a real PostgreSQL, because that guarantee lives in
+the queries themselves — a mock would only prove the mock.
+
+So they skip themselves when `DATABASE_URL` is not reachable, and the run says
+how many were skipped. CI starts a PostgreSQL service and runs them on every
+push. To run them locally, point `DATABASE_URL` at a throwaway database and
+create the schema once:
+
+```bash
+npx prisma db push --schema server/prisma/schema.prisma
+```
+
+Never point it at a database with real data: the suite truncates between tests.
 
 ## Layout
 

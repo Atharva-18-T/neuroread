@@ -3,6 +3,10 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { API } from '@neuroread/shared';
 import { errorHandler, notFoundHandler } from './http/errors.js';
+import { attachUser } from './http/middleware.js';
+import { authRouter } from './routes/auth.js';
+import { documentsRouter } from './routes/documents.js';
+import { preferencesRouter } from './routes/preferences.js';
 import type { Env } from './env.js';
 
 /**
@@ -52,10 +56,13 @@ export function createApp(config: Env): Express {
     });
   });
 
-  // --- Feature routers (M2-M5) ------------------------------------------
-  // app.use(API.auth.register, authRouter)        M2
-  // app.use(API.preferences, preferencesRouter)   M2
-  // app.use('/api/documents', documentsRouter)    M4
+  // Resolves the session cookie for every request; the guard is per-router.
+  app.use(attachUser);
+
+  // --- Feature routers --------------------------------------------------
+  app.use('/api/auth', authRouter(config));
+  app.use('/api/preferences', preferencesRouter());
+  app.use('/api/documents', documentsRouter());
   // app.use('/api/ai', aiRouter)                  M5
   // app.use('/api/practice', practiceRouter)      M5
   // app.use('/api/analytics', analyticsRouter)    M6

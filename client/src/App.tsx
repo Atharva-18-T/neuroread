@@ -1,129 +1,156 @@
-import {
-  APP_ROUTES,
-  DEFAULT_READER_PREFERENCES,
-  contrastVerdict,
-  scoreReadability,
-} from '@neuroread/shared';
+import { useEffect } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/AppShell.js';
+import { RequireAuth } from './components/RequireAuth.js';
+import { AuthProvider, useAuth } from './lib/auth.js';
+import { usePreferences } from './lib/preferences.js';
+import { DashboardPage } from './pages/DashboardPage.js';
+import { ImportPage } from './pages/ImportPage.js';
+import { LandingPage } from './pages/LandingPage.js';
+import { LoginPage } from './pages/LoginPage.js';
+import { MilestonePlaceholder } from './pages/MilestonePlaceholder.js';
+import { NotFoundPage } from './pages/NotFoundPage.js';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordPages.js';
+import { ReaderPage } from './pages/ReaderPage.js';
+import { ReadingSettingsPage } from './pages/ReadingSettingsPage.js';
+import { SignupPage } from './pages/SignupPage.js';
 
-/**
- * M1 scaffold page.
- *
- * Routing and the real screens land in M2. This page exists to prove the
- * toolchain end to end - shared package, design tokens, reader surface - and to
- * show the agreed screen map next to what has actually been built, so progress
- * is never guessed at.
- */
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // A 401 is an answer, not a failure worth retrying.
+      retry: 1,
+      refetchOnWindowFocus: false,
+      staleTime: 30_000,
+    },
+  },
+});
 
-const SAMPLE = 'The cat sat on the mat. It was a warm afternoon and nothing much happened.';
+/** Loads the signed-in reader's presentation settings once, and applies them. */
+function PreferencesLoader() {
+  const { user, loading } = useAuth();
+  const load = usePreferences((state) => state.load);
+
+  useEffect(() => {
+    if (!loading) void load();
+  }, [loading, user?.id, load]);
+
+  return null;
+}
 
 export function App() {
-  const readability = scoreReadability(SAMPLE);
-  const { fgColor, bgColor } = DEFAULT_READER_PREFERENCES;
-
   return (
-    <>
-      <a className="nr-skip-link" href="#main">
-        Skip to content
-      </a>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <PreferencesLoader />
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-      <header
-        style={{
-          borderBottom: '1px solid var(--nr-border)',
-          padding: 'var(--nr-space-4) var(--nr-space-6)',
-        }}
-      >
-        <p style={{ color: 'var(--nr-accent)', fontWeight: 700, margin: 0 }}>NeuroRead AI</p>
-        <p style={{ color: 'var(--nr-text-muted)', fontSize: 'var(--nr-text-sm)', margin: 0 }}>
-          Milestone 1 scaffold &mdash; design system, data model and API contract
-        </p>
-      </header>
+            <Route
+              path="/about"
+              element={
+                <main id="main" className="mx-auto max-w-[760px] px-4 py-12">
+                  <MilestonePlaceholder
+                    title="About NeuroRead AI"
+                    milestone="M6"
+                    summary="The non-clinical statement, the privacy explanation and the accessibility statement."
+                    willInclude={[
+                      'What this is, and what it is not',
+                      'What happens to files you add, and what is sent to an AI service',
+                      'What is kept, for how long, and how to delete it',
+                      'The accessibility standard we are working to',
+                    ]}
+                  />
+                </main>
+              }
+            />
 
-      <main
-        id="main"
-        style={{ padding: 'var(--nr-space-8) var(--nr-space-6)', maxWidth: 900, margin: '0 auto' }}
-      >
-        <h1 style={{ fontSize: 'var(--nr-text-3xl)', marginTop: 0 }}>Project scaffold</h1>
+            {/* Private routes share the application shell. */}
+            <Route
+              element={
+                <RequireAuth>
+                  <AppShell />
+                </RequireAuth>
+              }
+            >
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/import" element={<ImportPage />} />
+              <Route path="/reader/:documentId" element={<ReaderPage />} />
+              <Route path="/settings/reading" element={<ReadingSettingsPage />} />
 
-        <p style={{ color: 'var(--nr-text-muted)' }}>
-          NeuroRead AI is an educational accessibility tool. It does not diagnose, treat or claim to
-          detect dyslexia.
-        </p>
+              <Route
+                path="/library"
+                element={
+                  <MilestonePlaceholder
+                    title="My library"
+                    milestone="M4"
+                    summary="Everything you have added, in one place."
+                    willInclude={[
+                      'Search and sort across your documents',
+                      'Reading grade and progress on each one',
+                      'Rename, export and delete',
+                    ]}
+                  />
+                }
+              />
+              <Route
+                path="/practice"
+                element={
+                  <MilestonePlaceholder
+                    title="Practice"
+                    milestone="M5"
+                    summary="Short exercises built from your own reading."
+                    willInclude={[
+                      'Words you found hard, returning on a schedule',
+                      'Spot the word, syllables, spelling and comprehension',
+                      'Questions written from a document in your library',
+                    ]}
+                  />
+                }
+              />
+              <Route
+                path="/progress"
+                element={
+                  <MilestonePlaceholder
+                    title="Your progress"
+                    milestone="M6"
+                    summary="Only you can see this. Nothing here is shared with anyone."
+                    willInclude={[
+                      'Time spent reading, and how it changes',
+                      'Your reading pace over time',
+                      'How much simpler the simplified passages came out',
+                    ]}
+                  />
+                }
+              />
+              <Route
+                path="/settings/account"
+                element={
+                  <MilestonePlaceholder
+                    title="Account and privacy"
+                    milestone="M6"
+                    summary="Your details, your consent choices and your data."
+                    willInclude={[
+                      'Change your name, email or password',
+                      'Turn the AI features on or off',
+                      'Download everything, or delete your account',
+                    ]}
+                  />
+                }
+              />
+            </Route>
 
-        <section aria-labelledby="checks-heading">
-          <h2 id="checks-heading" style={{ fontSize: 'var(--nr-text-xl)' }}>
-            Toolchain checks
-          </h2>
-          <ul>
-            <li>
-              Readability of the sample passage: grade{' '}
-              <strong>{readability.fleschKincaidGrade}</strong>, reading ease{' '}
-              <strong>{readability.fleschReadingEase}</strong>
-            </li>
-            <li>
-              Default reader theme contrast: <strong>{contrastVerdict(fgColor, bgColor)}</strong>
-            </li>
-            <li>
-              Routes defined in the shared screen map: <strong>{APP_ROUTES.length}</strong>
-            </li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="reader-heading">
-          <h2 id="reader-heading" style={{ fontSize: 'var(--nr-text-xl)' }}>
-            Reading surface
-          </h2>
-          <div
-            className="nr-reader-surface"
-            data-reader-theme="LIGHT"
-            style={{ paddingBlock: 'var(--nr-space-6)', borderRadius: 'var(--nr-radius-md)' }}
-          >
-            <p>{SAMPLE}</p>
-            <p>
-              Every presentation value here &mdash; font, size, spacing, width and colour &mdash; is
-              a CSS variable written from the signed-in reader&rsquo;s saved preferences.
-            </p>
-          </div>
-        </section>
-
-        <section aria-labelledby="routes-heading">
-          <h2 id="routes-heading" style={{ fontSize: 'var(--nr-text-xl)' }}>
-            Screen map
-          </h2>
-          <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--nr-text-sm)' }}
-          >
-            <caption className="nr-visually-hidden">
-              The agreed route list and its access level
-            </caption>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--nr-border)' }}>
-                <th scope="col" style={{ padding: 'var(--nr-space-2)' }}>
-                  Route
-                </th>
-                <th scope="col" style={{ padding: 'var(--nr-space-2)' }}>
-                  Screen
-                </th>
-                <th scope="col" style={{ padding: 'var(--nr-space-2)' }}>
-                  Access
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {APP_ROUTES.map((route) => (
-                <tr key={route.id} style={{ borderBottom: '1px solid var(--nr-border)' }}>
-                  <td style={{ padding: 'var(--nr-space-2)', fontFamily: 'monospace' }}>
-                    {route.path}
-                  </td>
-                  <td style={{ padding: 'var(--nr-space-2)' }}>{route.title}</td>
-                  <td style={{ padding: 'var(--nr-space-2)', color: 'var(--nr-text-muted)' }}>
-                    {route.access}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </main>
-    </>
+            <Route path="/reader" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

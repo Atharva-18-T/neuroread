@@ -11,6 +11,10 @@ export default defineConfig({
     include: ['shared/src/**/*.test.ts', 'server/src/**/*.test.ts', 'client/src/**/*.test.ts'],
     environment: 'node',
     reporters: 'default',
+    setupFiles: ['./server/src/test/env-setup.ts'],
+    // Integration tests share one database, so they must not run concurrently.
+    fileParallelism: false,
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['shared/src/**', 'server/src/**'],

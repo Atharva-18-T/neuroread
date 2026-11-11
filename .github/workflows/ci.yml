@@ -15,10 +15,26 @@ jobs:
     name: Format, lint, typecheck, test, build
     runs-on: ubuntu-latest
 
+    # The ownership-isolation tests prove that one user cannot read another's
+    # rows, which lives in the queries themselves — a mock would only prove the
+    # mock. So CI runs them against a real PostgreSQL.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: neuroread
+          POSTGRES_PASSWORD: neuroread
+          POSTGRES_DB: neuroread_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
-      # Placeholders only. No step connects to a database: `prisma validate`
-      # needs the variable to be present, not reachable.
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/neuroread?schema=public
+      DATABASE_URL: postgresql://neuroread:neuroread@localhost:5432/neuroread_test?schema=public
       SESSION_SECRET: ci-only-placeholder-session-secret-value-0001
       AI_PROVIDER: mock
 
@@ -39,13 +55,21 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Generate Prisma client
+        run: npm run db:generate
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Validate database schema
         run: npm run db:validate
 
-      - name: Unit and API tests
+      # No migration history yet (it needs a dev database to generate). db push
+      # builds the schema directly, which is all a throwaway test database needs.
+      - name: Create the test schema
+        run: npx prisma db push --schema server/prisma/schema.prisma --skip-generate
+
+      - name: Unit and integration tests
         run: npm test
 
       - name: Build client
