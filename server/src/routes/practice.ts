@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  COMMON_WORDS,
   INITIAL_SCHEDULE,
   describeInterval,
   nextDueDate,
@@ -121,18 +122,39 @@ export function practiceRouter(): Router {
 
       // One word-recognition exercise per word that is due.
       for (const entry of due) {
-        const options = similarWords(entry.word, vocabulary, 3);
+        // Distractors come from the reader's own library first, because words
+        // they have actually met make a better test. A small library may hold
+        // nothing similar enough, so a generic list tops it up rather than
+        // letting the word be skipped and the session come back empty.
+        const fromLibrary = similarWords(entry.word, vocabulary, 3);
+        const options =
+          fromLibrary.length >= 3
+            ? fromLibrary
+            : [
+                ...fromLibrary,
+                ...similarWords(
+                  entry.word,
+                  [...COMMON_WORDS].filter((word) => !fromLibrary.includes(word)),
+                  3 - fromLibrary.length,
+                ),
+              ];
+
         if (options.length < 3) continue;
 
         const prompt = entry.word;
+
+        // Scoped to this reader. The options are words from their own
+        // documents, so reusing another reader's row for the same word would
+        // hand them someone else's vocabulary.
         const existing = await prisma.practiceExercise.findFirst({
-          where: { type: 'WORD_RECOGNITION', prompt },
+          where: { userId: me.id, type: 'WORD_RECOGNITION', prompt },
         });
 
         const exercise =
           existing ??
           (await prisma.practiceExercise.create({
             data: {
+              userId: me.id,
               type: 'WORD_RECOGNITION',
               prompt,
               payloadJson: { word: entry.word, options: [entry.word, ...options].sort() },
@@ -205,7 +227,20 @@ export function practiceRouter(): Router {
       };
 
       const [exercise, session] = await Promise.all([
-        prisma.practiceExercise.findUnique({ where: { id: exerciseId } }),
+        // Scoped by ownership. Without this, submitting someone else's
+        // exercise id returns its correct answer, which is a word out of
+        // their document.
+        prisma.practiceExercise.findFirst({
+          where: {
+            id: exerciseId,
+            OR: [
+              { userId: me.id },
+              { document: { userId: me.id, deletedAt: null } },
+              // Generic exercises belong to nobody and are safe to serve.
+              { userId: null, documentId: null },
+            ],
+          },
+        }),
         // Scoped by user: an attempt cannot be filed against someone else's session.
         prisma.practiceSession.findFirst({ where: { id: practiceSessionId, userId: me.id } }),
       ]);

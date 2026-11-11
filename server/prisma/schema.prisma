@@ -83,6 +83,9 @@ enum AiKind {
 }
 
 enum AiStatus {
+  /// Reserved before the provider is called, so concurrent requests cannot all
+  /// pass the budget check at once. Becomes SUCCESS or ERROR when it finishes.
+  PENDING
   SUCCESS
   ERROR
   RATE_LIMITED
@@ -118,6 +121,7 @@ model User {
   wordDifficulties    WordDifficulty[]
   practiceSessions    PracticeSession[]
   practiceAttempts    PracticeAttempt[]
+  practiceExercises   PracticeExercise[]
   assistantMessages   AssistantMessage[]
   aiUsageLogs         AiUsageLog[]
   grantsGiven         ShareGrant[]        @relation("ShareGrantOwner")
@@ -342,8 +346,14 @@ model WordDifficulty {
   @@index([userId, dueAt])
 }
 
+/// An exercise belongs to the reader it was built for.
+///
+/// Word exercises carry distractors drawn from that reader's own documents, so
+/// a shared row would serve one person's private vocabulary to another. Only a
+/// genuinely generic exercise has a null userId.
 model PracticeExercise {
   id          String         @id @default(cuid())
+  userId      String?
   documentId  String?
   type        ExerciseType
   prompt      String         @db.Text
@@ -352,9 +362,11 @@ model PracticeExercise {
   source      ExerciseSource @default(SEEDED)
   createdAt   DateTime       @default(now())
 
+  user     User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
   document Document?         @relation(fields: [documentId], references: [id], onDelete: Cascade)
   attempts PracticeAttempt[]
 
+  @@index([userId, type])
   @@index([type, difficulty])
   @@index([documentId])
 }
@@ -418,6 +430,10 @@ model AssistantMessage {
 /// both read recorded data rather than estimates. Holds no passage text.
 model AiUsageLog {
   id        String   @id @default(cuid())
+  /// Strictly increasing and never tied, unlike a timestamp: concurrent
+  /// inserts can share a createdAt, which makes "how many came before mine"
+  /// unanswerable. The budget check depends on a total order.
+  seq       Int      @unique @default(autoincrement())
   userId    String
   kind      AiKind
   provider  String
@@ -429,6 +445,7 @@ model AiUsageLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([userId, seq])
   @@index([kind, status])
 }
 

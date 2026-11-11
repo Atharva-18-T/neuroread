@@ -1,6 +1,10 @@
 /**
- * A small English word list, used only to decide whether a word that came out
- * of text recognition is real.
+ * A small English word list.
+ *
+ * Two uses, both of which need words that belong to nobody: deciding whether a
+ * word that came out of text recognition is real, and supplying practice
+ * distractors when a reader's own library has nothing similar enough to the
+ * word being practised.
  *
  * Deliberately small and bundled rather than fetched: OCR runs in the browser
  * and has to keep working offline, and a full dictionary would weigh more than

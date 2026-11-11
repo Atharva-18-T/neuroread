@@ -31,54 +31,74 @@ export function aiRouter(config: Env): Router {
 
   router.use(requireAuth);
 
-  /** Per-user hourly budget, counted from what was actually spent. */
-  async function assertWithinBudget(userId: string): Promise<void> {
-    const used = await prisma.aiUsageLog.count({
+  const overBudget = () =>
+    new AppError(
+      'RATE_LIMITED',
+      `That is ${config.AI_REQUESTS_PER_HOUR} AI requests this hour, which is the limit. ` +
+        'Reading, listening and practice all still work.',
+    );
+
+  /**
+   * Runs one provider call against a per-user hourly budget.
+   *
+   * The budget is **reserved before** the provider is called, not checked
+   * before and recorded after. Checking first lets a burst of concurrent
+   * requests all pass the check while none of them has been recorded yet, and
+   * every one of them then reaches the provider — which on a paid plan is real
+   * money and on a free one is the whole quota.
+   *
+   * So each request writes a PENDING row first, then counts only the rows that
+   * were reserved strictly before its own. Exactly the first N in a burst
+   * survive, however they interleave.
+   */
+  async function run<T>(userId: string, kind: AiKind, work: () => Promise<T>): Promise<T> {
+    const reservation = await prisma.aiUsageLog.create({
+      data: { userId, kind, provider: provider.name, status: 'PENDING', latencyMs: 0 },
+    });
+
+    const earlier = await prisma.aiUsageLog.count({
       where: {
         userId,
-        status: 'SUCCESS',
+        // A refused request never reached the provider, so it costs nothing
+        // and must not count. An errored one did, so it does.
+        status: { in: ['PENDING', 'SUCCESS', 'ERROR'] },
         createdAt: { gt: new Date(Date.now() - HOUR_MS) },
+        // Ordered by the sequence, not the timestamp. Two inserts in the same
+        // instant get the same createdAt, and then each sees the other as
+        // "not earlier" and both proceed.
+        seq: { lt: reservation.seq },
       },
     });
 
-    if (used >= config.AI_REQUESTS_PER_HOUR) {
-      throw new AppError(
-        'RATE_LIMITED',
-        `That is ${config.AI_REQUESTS_PER_HOUR} AI requests this hour, which is the limit. ` +
-          'Reading, listening and practice all still work.',
-      );
+    if (earlier >= config.AI_REQUESTS_PER_HOUR) {
+      await prisma.aiUsageLog
+        .update({ where: { id: reservation.id }, data: { status: 'RATE_LIMITED' } })
+        .catch(() => undefined);
+      throw overBudget();
     }
-  }
 
-  /** Runs one provider call, timing it and recording the outcome either way. */
-  async function run<T>(userId: string, kind: AiKind, work: () => Promise<T>): Promise<T> {
-    await assertWithinBudget(userId);
     const startedAt = Date.now();
 
     try {
       const result = await work();
-      await recordUsage(userId, kind, 'SUCCESS', Date.now() - startedAt, null);
+      await settleUsage(reservation.id, 'SUCCESS', Date.now() - startedAt, null);
       return result;
     } catch (cause) {
       const code = cause instanceof AppError ? cause.code : 'INTERNAL';
-      await recordUsage(userId, kind, 'ERROR', Date.now() - startedAt, code);
+      await settleUsage(reservation.id, 'ERROR', Date.now() - startedAt, code);
       throw cause;
     }
   }
 
-  async function recordUsage(
-    userId: string,
-    kind: AiKind,
-    status: 'SUCCESS' | 'ERROR' | 'RATE_LIMITED',
+  /** Closes out a reservation. Never the reason a request fails. */
+  async function settleUsage(
+    id: string,
+    status: 'SUCCESS' | 'ERROR',
     latencyMs: number,
     errorCode: string | null,
   ): Promise<void> {
-    // Usage accounting must never be the reason a request fails, and the row
-    // deliberately holds no passage text.
     await prisma.aiUsageLog
-      .create({
-        data: { userId, kind, provider: provider.name, status, latencyMs, errorCode },
-      })
+      .update({ where: { id }, data: { status, latencyMs, errorCode } })
       .catch(() => undefined);
   }
 
@@ -249,6 +269,7 @@ export function aiRouter(config: Env): Router {
       if (owned && questions.length > 0) {
         await prisma.practiceExercise.createMany({
           data: questions.map((question) => ({
+            userId: me.id,
             documentId: owned,
             type: 'COMPREHENSION_MCQ' as const,
             prompt: question.prompt,

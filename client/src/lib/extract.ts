@@ -1,5 +1,6 @@
 import {
   ACCEPTED_IMAGE_MIME_TYPES,
+  COMMON_WORDS,
   MAX_UPLOAD_BYTES,
   correctOcrText,
   type SourceType,
@@ -159,8 +160,7 @@ async function extractImage(file: File, onProgress: OnProgress) {
 }
 
 /** A small dictionary built from the text itself plus the commonest English words. */
-async function buildDictionary(text: string): Promise<Set<string>> {
-  const { COMMON_WORDS } = await import('./common-words.js');
+function buildDictionary(text: string): Set<string> {
   const dictionary = new Set(COMMON_WORDS);
 
   // Words that occur more than once are probably real, even if unusual —
