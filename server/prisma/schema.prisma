@@ -1,0 +1,455 @@
+// NeuroRead AI - data model
+// Plan section 7. PostgreSQL per stack deviation 1: free hosts have ephemeral
+// filesystems, and a live URL is a required deliverable.
+//
+// Rules this schema enforces:
+//  - every private row carries userId, and every query filters on the session user
+//  - uploaded binaries are never stored; extraction happens in the browser and
+//    only the resulting text is persisted (brief section 9)
+//  - deleting a user removes everything of theirs (brief section 11)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum SourceType {
+  PASTE
+  PDF
+  DOCX
+  TXT
+  IMAGE
+}
+
+enum DocStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum VersionKind {
+  ORIGINAL
+  SIMPLIFIED
+  SUMMARY
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SEPIA
+  HIGH_CONTRAST
+  CUSTOM
+}
+
+enum HighlightMode {
+  WORD
+  SENTENCE
+}
+
+enum ExerciseType {
+  WORD_RECOGNITION
+  SYLLABLE_SPLIT
+  PASSAGE_READ
+  COMPREHENSION_MCQ
+  SPELLING
+}
+
+enum ExerciseSource {
+  SEEDED
+  AI_GENERATED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum AiKind {
+  SIMPLIFY
+  SUMMARIZE
+  EXPLAIN
+  ASK
+  GENERATE_QUESTIONS
+  OCR
+}
+
+enum AiStatus {
+  SUCCESS
+  ERROR
+  RATE_LIMITED
+}
+
+enum ShareScope {
+  DOCUMENT
+  PROGRESS
+  ALL
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  preference          UserPreference?
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  documents           Document[]
+  readingSessions     ReadingSession[]
+  readingProgress     ReadingProgress[]
+  annotations         Annotation[]
+  wordDifficulties    WordDifficulty[]
+  practiceSessions    PracticeSession[]
+  practiceAttempts    PracticeAttempt[]
+  assistantMessages   AssistantMessage[]
+  aiUsageLogs         AiUsageLog[]
+  grantsGiven         ShareGrant[]        @relation("ShareGrantOwner")
+
+  @@index([deletedAt])
+}
+
+/// Server-side sessions rather than JWT (stack deviation 2): instant logout,
+/// inspectable state during a demo, no refresh-token logic to get wrong.
+/// Only the hash of the cookie value is stored.
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Single-use, short-lived token for /reset-password. Kept separate from
+/// Session so revoking a reset never touches a live login.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Reader presentation
+// ---------------------------------------------------------------------------
+
+/// Every control in brief section 4.11, plus the Tier 1 enhancement toggles.
+/// Defaults match DEFAULT_READER_PREFERENCES in @neuroread/shared.
+model UserPreference {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  fontFamily         String  @default("Atkinson Hyperlegible")
+  fontSizePx         Int     @default(20)
+  lineHeight         Float   @default(1.8)
+  letterSpacingEm    Float   @default(0.05)
+  wordSpacingEm      Float   @default(0.16)
+  paragraphSpacingPx Int     @default(24)
+  textWidthCh        Int     @default(66)
+
+  theme   Theme  @default(LIGHT)
+  fgColor String @default("#1f2328")
+  bgColor String @default("#fbf7ef")
+
+  rulerEnabled  Boolean @default(false)
+  rulerHeightPx Int     @default(48)
+  rulerOpacity  Float   @default(0.15)
+  rulerTint     String  @default("#ffd166")
+
+  syllableSplit Boolean @default(false)
+  fixationBold  Boolean @default(false)
+  posColoring   Boolean @default(false)
+
+  speechRate     Float         @default(1.0)
+  speechPitch    Float         @default(1.0)
+  speechVoiceUri String?
+  highlightMode  HighlightMode @default(SENTENCE)
+
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Content
+// ---------------------------------------------------------------------------
+
+model Document {
+  id               String     @id @default(cuid())
+  userId           String
+  title            String
+  sourceType       SourceType
+  originalFilename String?
+  mimeType         String?
+  sizeBytes        Int?
+  pageCount        Int?
+  status           DocStatus  @default(READY)
+
+  /// Extracted plain text. The uploaded file itself is never persisted.
+  extractedText String @db.Text
+  charCount     Int    @default(0)
+  wordCount     Int    @default(0)
+
+  /// E1: measured on import, recomputed for every simplified version.
+  fleschReadingEase  Float?
+  fleschKincaidGrade Float?
+
+  language     String    @default("en")
+  errorMessage String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions          DocumentVersion[]
+  readingSessions   ReadingSession[]
+  readingProgress   ReadingProgress[]
+  annotations       Annotation[]
+  exercises         PracticeExercise[]
+  assistantMessages AssistantMessage[]
+  shareGrants       ShareGrant[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, deletedAt])
+}
+
+/// Holds AI output so the original always remains available (brief section
+/// 4.10) and so a cached result can carry the demo when the provider is down.
+model DocumentVersion {
+  id         String      @id @default(cuid())
+  documentId String
+  kind       VersionKind
+  text       String      @db.Text
+  provider   String?
+  model      String?
+
+  fleschKincaidGrade Float?
+  createdAt          DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, kind])
+}
+
+model Annotation {
+  id          String   @id @default(cuid())
+  userId      String
+  documentId  String
+  startOffset Int
+  endOffset   Int
+  quotedText  String   @db.Text
+  color       String   @default("#ffd166")
+  note        String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, documentId])
+}
+
+// ---------------------------------------------------------------------------
+// Reading activity
+// ---------------------------------------------------------------------------
+
+/// Durations and wpm are computed server-side from these timestamps, never
+/// accepted from the client: brief section 12 requires analytics to reflect
+/// real saved activity.
+model ReadingSession {
+  id          String    @id @default(cuid())
+  userId      String
+  documentId  String
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  durationSec Int       @default(0)
+  wordsRead   Int       @default(0)
+  wpm         Float?
+  completed   Boolean   @default(false)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@index([documentId])
+}
+
+model ReadingProgress {
+  id                 String   @id @default(cuid())
+  userId             String
+  documentId         String
+  lastCharOffset     Int      @default(0)
+  lastParagraphIndex Int      @default(0)
+  percentComplete    Float    @default(0)
+  updatedAt          DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentId])
+  @@index([userId, updatedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Practice (E2 spaced repetition, E3 generated questions)
+// ---------------------------------------------------------------------------
+
+/// SM-2 scheduling state, one row per word the user has struggled with.
+/// Plan section 9.2 holds the update rule.
+model WordDifficulty {
+  id           String   @id @default(cuid())
+  userId       String
+  word         String
+  easeFactor   Float    @default(2.5)
+  intervalDays Int      @default(0)
+  repetitions  Int      @default(0)
+  lapses       Int      @default(0)
+  dueAt        DateTime @default(now())
+  lastResult   Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, word])
+  @@index([userId, dueAt])
+}
+
+model PracticeExercise {
+  id          String         @id @default(cuid())
+  documentId  String?
+  type        ExerciseType
+  prompt      String         @db.Text
+  payloadJson Json
+  difficulty  Int            @default(2)
+  source      ExerciseSource @default(SEEDED)
+  createdAt   DateTime       @default(now())
+
+  document Document?         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  attempts PracticeAttempt[]
+
+  @@index([type, difficulty])
+  @@index([documentId])
+}
+
+model PracticeSession {
+  id           String    @id @default(cuid())
+  userId       String
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  exerciseCount Int      @default(0)
+  correctCount Int       @default(0)
+  scorePercent Float?
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts PracticeAttempt[]
+
+  @@index([userId, startedAt])
+}
+
+model PracticeAttempt {
+  id                String   @id @default(cuid())
+  userId            String
+  exerciseId        String
+  practiceSessionId String
+  response          String   @db.Text
+  isCorrect         Boolean
+  timeMs            Int
+  attemptedAt       DateTime @default(now())
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise PracticeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  session  PracticeSession  @relation(fields: [practiceSessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, attemptedAt])
+  @@index([practiceSessionId])
+}
+
+// ---------------------------------------------------------------------------
+// AI
+// ---------------------------------------------------------------------------
+
+/// Stored only when the user has the assistant history setting on
+/// (brief section 9: "store only when required and disclosed").
+model AssistantMessage {
+  id         String      @id @default(cuid())
+  userId     String
+  documentId String?
+  role       MessageRole
+  content    String      @db.Text
+  provider   String?
+  model      String?
+  createdAt  DateTime    @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+/// Feeds the per-user rate limiter and the report's performance metrics, so
+/// both read recorded data rather than estimates. Holds no passage text.
+model AiUsageLog {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      AiKind
+  provider  String
+  status    AiStatus
+  latencyMs Int
+  errorCode String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([kind, status])
+}
+
+// ---------------------------------------------------------------------------
+// Deferred (open decision 7): modelled now so the ERD is complete, but no
+// endpoint reads or writes it in v1.
+// ---------------------------------------------------------------------------
+
+model ShareGrant {
+  id           String     @id @default(cuid())
+  ownerId      String
+  granteeEmail String
+  scope        ShareScope
+  documentId   String?
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime   @default(now())
+
+  owner    User      @relation("ShareGrantOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([granteeEmail])
+}

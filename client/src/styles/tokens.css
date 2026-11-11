@@ -1,0 +1,276 @@
+/* ==========================================================================
+   NeuroRead AI - design tokens (M1 deliverable)
+
+   Two separate layers, deliberately:
+
+   1. UI tokens        the application chrome. Fixed by the design system,
+                       with a dark variant. The user does not tune these.
+   2. Reader tokens    the reading surface only. Every one of these is written
+                       at runtime from the user's saved preferences, which is
+                       what makes section 4.11 of the brief possible without
+                       re-rendering the text.
+
+   Keeping them apart means a user can choose a cream reading background with
+   a huge font without making the navigation unusable.
+   ========================================================================== */
+
+:root {
+  /* --- Brand ------------------------------------------------------------ */
+  --nr-teal-50: #eef8f7;
+  --nr-teal-100: #d3ecea;
+  --nr-teal-300: #7cc5c0;
+  --nr-teal-500: #2f8f89;
+  --nr-teal-600: #25736e;
+  --nr-teal-700: #1c5753;
+
+  --nr-amber-100: #fdf0d5;
+  --nr-amber-300: #f7cf7a;
+  --nr-amber-500: #e8a825;
+
+  /* --- Neutrals --------------------------------------------------------- */
+  --nr-ink-900: #14181c;
+  --nr-ink-800: #1f2328;
+  --nr-ink-600: #434a52;
+  --nr-ink-400: #727c86;
+  --nr-ink-300: #9aa3ac;
+  --nr-ink-200: #d6dbe0;
+  --nr-ink-100: #eceff2;
+  --nr-ink-50: #f6f8fa;
+  --nr-white: #ffffff;
+
+  /* --- Status ----------------------------------------------------------- */
+  --nr-success: #1f7a4c;
+  --nr-warning: #9a6200;
+  --nr-danger: #b3261e;
+  --nr-info: var(--nr-teal-600);
+
+  /* --- Semantic UI ------------------------------------------------------ */
+  --nr-bg: var(--nr-ink-50);
+  --nr-surface: var(--nr-white);
+  --nr-surface-raised: var(--nr-white);
+  --nr-border: var(--nr-ink-200);
+  --nr-text: var(--nr-ink-800);
+  --nr-text-muted: var(--nr-ink-600);
+  --nr-accent: var(--nr-teal-600);
+  --nr-accent-contrast: var(--nr-white);
+  --nr-focus: #0b63c5;
+
+  /* --- Type scale ------------------------------------------------------- */
+  --nr-font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --nr-text-xs: 0.75rem;
+  --nr-text-sm: 0.875rem;
+  --nr-text-base: 1rem;
+  --nr-text-lg: 1.125rem;
+  --nr-text-xl: 1.375rem;
+  --nr-text-2xl: 1.75rem;
+  --nr-text-3xl: 2.25rem;
+  --nr-text-4xl: 3rem;
+
+  /* --- Spacing (4px base) ----------------------------------------------- */
+  --nr-space-1: 0.25rem;
+  --nr-space-2: 0.5rem;
+  --nr-space-3: 0.75rem;
+  --nr-space-4: 1rem;
+  --nr-space-6: 1.5rem;
+  --nr-space-8: 2rem;
+  --nr-space-12: 3rem;
+  --nr-space-16: 4rem;
+
+  --nr-radius-sm: 6px;
+  --nr-radius-md: 10px;
+  --nr-radius-lg: 16px;
+  --nr-radius-full: 999px;
+
+  --nr-shadow-sm: 0 1px 2px rgba(20, 24, 28, 0.08);
+  --nr-shadow-md: 0 4px 12px rgba(20, 24, 28, 0.1);
+
+  /* Minimum touch target, per the brief's mobile requirement (4.17). */
+  --nr-touch-min: 44px;
+
+  /* --- Reader surface (runtime-overridden) ------------------------------ */
+  --reader-font-family: 'Atkinson Hyperlegible', var(--nr-font-ui);
+  --reader-font-size: 20px;
+  --reader-line-height: 1.8;
+  --reader-letter-spacing: 0.05em;
+  --reader-word-spacing: 0.16em;
+  --reader-paragraph-spacing: 24px;
+  --reader-width: 66ch;
+  --reader-fg: #1f2328;
+  --reader-bg: #fbf7ef;
+
+  --reader-highlight-word: var(--nr-amber-300);
+  --reader-highlight-sentence: var(--nr-amber-100);
+  --reader-ruler-tint: #ffd166;
+  --reader-ruler-opacity: 0.15;
+  --reader-ruler-height: 48px;
+
+  --nr-transition: 150ms ease;
+}
+
+/* Dark UI. Applied by the app, and by default when the OS asks for it. */
+:root[data-theme='dark'],
+:root[data-ui-theme='dark'] {
+  --nr-bg: #0f1317;
+  --nr-surface: #171c21;
+  --nr-surface-raised: #1f252b;
+  --nr-border: #2d353d;
+  --nr-text: #e8edf2;
+  --nr-text-muted: #a8b2bc;
+  --nr-accent: var(--nr-teal-300);
+  --nr-accent-contrast: #0f1317;
+  --nr-focus: #6fb4ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-ui-theme='light']) {
+    --nr-bg: #0f1317;
+    --nr-surface: #171c21;
+    --nr-surface-raised: #1f252b;
+    --nr-border: #2d353d;
+    --nr-text: #e8edf2;
+    --nr-text-muted: #a8b2bc;
+    --nr-accent: var(--nr-teal-300);
+    --nr-accent-contrast: #0f1317;
+    --nr-focus: #6fb4ff;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reader presets. The CUSTOM theme leaves --reader-fg/bg to the user's own
+   values, which the settings screen validates for contrast before saving (E5).
+   -------------------------------------------------------------------------- */
+
+[data-reader-theme='LIGHT'] {
+  --reader-fg: #1f2328;
+  --reader-bg: #fbf7ef;
+}
+
+[data-reader-theme='DARK'] {
+  --reader-fg: #e4e7ea;
+  --reader-bg: #1a1d21;
+  --reader-highlight-word: #8a6d1f;
+  --reader-highlight-sentence: #3a3320;
+}
+
+[data-reader-theme='SEPIA'] {
+  --reader-fg: #3b2f22;
+  --reader-bg: #f3e6cf;
+}
+
+[data-reader-theme='HIGH_CONTRAST'] {
+  --reader-fg: #000000;
+  --reader-bg: #ffffff;
+  --reader-highlight-word: #ffea00;
+  --reader-highlight-sentence: #fff9b1;
+}
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--nr-bg);
+  color: var(--nr-text);
+  font-family: var(--nr-font-ui);
+  font-size: var(--nr-text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Always visible, never removed without a replacement. */
+:focus-visible {
+  outline: 3px solid var(--nr-focus);
+  outline-offset: 2px;
+  border-radius: var(--nr-radius-sm);
+}
+
+/* Section 6 of the brief: respect reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nr-transition: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.nr-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: var(--nr-space-2);
+  padding: var(--nr-space-2) var(--nr-space-4);
+  background: var(--nr-surface);
+  color: var(--nr-text);
+  border: 2px solid var(--nr-focus);
+  border-radius: var(--nr-radius-sm);
+  z-index: 100;
+}
+
+.nr-skip-link:focus {
+  left: var(--nr-space-2);
+}
+
+.nr-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   The reading surface
+   -------------------------------------------------------------------------- */
+
+.nr-reader-surface {
+  max-width: var(--reader-width);
+  margin-inline: auto;
+  padding-inline: var(--nr-space-4);
+  background: var(--reader-bg);
+  color: var(--reader-fg);
+  font-family: var(--reader-font-family);
+  font-size: var(--reader-font-size);
+  line-height: var(--reader-line-height);
+  letter-spacing: var(--reader-letter-spacing);
+  word-spacing: var(--reader-word-spacing);
+}
+
+.nr-reader-surface p + p {
+  margin-top: var(--reader-paragraph-spacing);
+}
+
+.nr-word[data-spoken='true'] {
+  background: var(--reader-highlight-word);
+  border-radius: 3px;
+}
+
+.nr-sentence[data-spoken='true'] {
+  background: var(--reader-highlight-sentence);
+}
+
+/* E12: first-letters emphasis. Rendered as a span per word, so the stored
+   text is never modified. */
+.nr-fixation {
+  font-weight: 700;
+}
