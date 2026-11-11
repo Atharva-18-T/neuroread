@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_DAILY_GOAL_MINUTES } from '../practice/rewards.js';
 import {
   HIGHLIGHT_MODES,
   READER_FONT_FAMILIES,
@@ -38,6 +39,8 @@ export const readerPreferencesSchema = z.object({
   fixationBold: z.boolean(),
   posColoring: z.boolean(),
 
+  dailyGoalMinutes: z.number().int().min(1).max(240),
+
   speechRate: ranged(L.speechRate),
   speechPitch: ranged(L.speechPitch),
   speechVoiceUri: z.string().max(200).nullable(),
@@ -71,6 +74,8 @@ export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
   syllableSplit: false,
   fixationBold: false,
   posColoring: false,
+
+  dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
 
   speechRate: L.speechRate.default,
   speechPitch: L.speechPitch.default,

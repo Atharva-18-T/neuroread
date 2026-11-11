@@ -192,6 +192,9 @@ model UserPreference {
   fixationBold  Boolean @default(false)
   posColoring   Boolean @default(false)
 
+  /// Minutes of reading the reader is aiming for each day. Theirs to set.
+  dailyGoalMinutes Int @default(10)
+
   speechRate     Float         @default(1.0)
   speechPitch    Float         @default(1.0)
   speechVoiceUri String?

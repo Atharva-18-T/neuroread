@@ -2,6 +2,8 @@ import { Router } from 'express';
 import {
   COMMON_WORDS,
   INITIAL_SCHEDULE,
+  checkSpelling,
+  spellingQuality,
   describeInterval,
   nextDueDate,
   qualityFrom,
@@ -171,6 +173,38 @@ export function practiceRouter(): Router {
         });
       }
 
+      // Every third due word is asked as spelling instead of recognition.
+      // Recognising a word among four and producing it from memory are
+      // different skills, and only ever doing the first flatters the reader.
+      for (const [index, entry] of due.entries()) {
+        if (exercises.length >= exerciseCount) break;
+        if (index % 3 !== 2) continue;
+
+        const existing = await prisma.practiceExercise.findFirst({
+          where: { userId: me.id, type: 'SPELLING', prompt: entry.word },
+        });
+
+        const exercise =
+          existing ??
+          (await prisma.practiceExercise.create({
+            data: {
+              userId: me.id,
+              type: 'SPELLING',
+              prompt: entry.word,
+              payloadJson: { word: entry.word },
+              difficulty: Math.min(5, 2 + entry.lapses),
+              source: 'SEEDED',
+            },
+          }));
+
+        exercises.push({
+          id: exercise.id,
+          type: exercise.type,
+          prompt: exercise.prompt,
+          payload: exercise.payloadJson,
+        });
+      }
+
       // Top up with comprehension questions generated from their documents.
       if (exercises.length < exerciseCount) {
         const owned = await prisma.document.findMany({
@@ -253,13 +287,24 @@ export function practiceRouter(): Router {
           ? (payload.options as string[] | undefined)?.[payload.correctIndex as number]
           : (payload.word as string | undefined);
 
-      const isCorrect =
-        typeof expected === 'string' &&
-        expected.trim().toLowerCase() === response.trim().toLowerCase();
+      // Spelling is marked letter by letter. Telling someone who typed seven
+      // of eight letters correctly that they were simply "wrong" is useless
+      // feedback, and a near miss should not reset the schedule either.
+      const spelling =
+        exercise.type === 'SPELLING' && typeof expected === 'string'
+          ? checkSpelling(expected, response)
+          : null;
+
+      const isCorrect = spelling
+        ? spelling.verdict !== 'incorrect'
+        : typeof expected === 'string' &&
+          expected.trim().toLowerCase() === response.trim().toLowerCase();
 
       // The grade is derived here, not accepted from the client, so the
       // schedule cannot be nudged by a crafted request.
-      const quality: Quality = qualityFrom(isCorrect, timeMs);
+      const quality: Quality = spelling
+        ? spellingQuality(spelling.verdict, timeMs)
+        : qualityFrom(isCorrect, timeMs);
 
       let nextDueAt: Date | null = null;
       let intervalDays: number | null = null;
@@ -312,6 +357,7 @@ export function practiceRouter(): Router {
       res.json({
         isCorrect,
         correctAnswer: expected ?? null,
+        spelling,
         nextDueAt: nextDueAt?.toISOString() ?? null,
         intervalDays,
         returnsIn: intervalDays === null ? null : describeInterval(intervalDays),

@@ -123,6 +123,7 @@ export const API = {
   analytics: {
     summary: '/api/analytics/summary',
     timeline: '/api/analytics/timeline',
+    rewards: '/api/analytics/rewards',
   },
   health: '/api/health',
 } as const;

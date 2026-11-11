@@ -17,3 +17,5 @@ export * from './text/segmentation.js';
 export * from './ai/simplify.js';
 export * from './ai/questions.js';
 export * from './text/common-words.js';
+export * from './practice/spelling.js';
+export * from './practice/rewards.js';

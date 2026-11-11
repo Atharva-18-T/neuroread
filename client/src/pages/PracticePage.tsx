@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { API, type DueSummary } from '@neuroread/shared';
 import { api } from '../lib/api.js';
 import { PracticeSession } from '../components/PracticeSession.js';
+import { RewardsPanel } from '../components/RewardsPanel.js';
 
 /**
  * Practice.
@@ -43,6 +44,8 @@ export function PracticePage() {
         Short exercises built from your own reading. Words you find hard come back more often; words
         you know come back rarely.
       </p>
+
+      <RewardsPanel />
 
       {isPending && (
         <p role="status" className="text-muted">

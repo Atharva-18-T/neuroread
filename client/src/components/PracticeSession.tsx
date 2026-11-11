@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { API } from '@neuroread/shared';
+import { API, type SpellingResult } from '@neuroread/shared';
 import { api } from '../lib/api.js';
 
 interface Exercise {
@@ -18,6 +18,8 @@ interface AttemptResult {
   isCorrect: boolean;
   correctAnswer: string | null;
   returnsIn: string | null;
+  /** Letter-by-letter marking, for a spelling attempt. */
+  spelling: SpellingResult | null;
 }
 
 /**
@@ -35,6 +37,7 @@ export function PracticeSession({ onFinish }: { onFinish: () => void }) {
   const [correct, setCorrect] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [typed, setTyped] = useState('');
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -152,6 +155,7 @@ export function PracticeSession({ onFinish }: { onFinish: () => void }) {
 
     setIndex((current) => current + 1);
     setResult(null);
+    setTyped('');
     startedAt.current = Date.now();
   }
 
@@ -181,10 +185,18 @@ export function PracticeSession({ onFinish }: { onFinish: () => void }) {
 
       <div className="card">
         <p className="text-xs uppercase tracking-wider text-muted mb-1">
-          {exercise.type === 'COMPREHENSION_MCQ' ? 'Questions on what you read' : 'Spot the word'}
+          {exercise.type === 'COMPREHENSION_MCQ'
+            ? 'Questions on what you read'
+            : exercise.type === 'SPELLING'
+              ? 'Spelling'
+              : 'Spot the word'}
         </p>
         <h1 className="text-xl font-semibold mb-5">
-          {exercise.type === 'COMPREHENSION_MCQ' ? exercise.prompt : 'Which word did you hear?'}
+          {exercise.type === 'COMPREHENSION_MCQ'
+            ? exercise.prompt
+            : exercise.type === 'SPELLING'
+              ? 'Listen, then type the word'
+              : 'Which word did you hear?'}
         </h1>
 
         {spokenWord && exercise.type !== 'COMPREHENSION_MCQ' && (
@@ -205,31 +217,66 @@ export function PracticeSession({ onFinish }: { onFinish: () => void }) {
           </div>
         )}
 
-        <div role="group" aria-label="Choose your answer" className="grid gap-3 sm:grid-cols-2">
-          {options.map((option) => {
-            const isAnswer = result && option === result.correctAnswer;
-            const chosenWrong = result && !result.isCorrect && !isAnswer;
+        {exercise.type === 'SPELLING' ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (typed.trim().length > 0) void answer(typed);
+            }}
+          >
+            <label htmlFor="spelling" className="field-label">
+              Type what you heard
+            </label>
+            <input
+              id="spelling"
+              type="text"
+              className="input font-reader text-xl max-w-[420px]"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={typed}
+              disabled={result !== null}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+            <p className="field-hint">
+              Spelling help is turned off here on purpose, so the word is yours to work out.
+            </p>
+            <button
+              type="submit"
+              className="btn mt-4"
+              disabled={result !== null || typed.trim() === ''}
+            >
+              Check it
+            </button>
+          </form>
+        ) : (
+          <div role="group" aria-label="Choose your answer" className="grid gap-3 sm:grid-cols-2">
+            {options.map((option) => {
+              const isAnswer = result && option === result.correctAnswer;
+              const chosenWrong = result && !result.isCorrect && !isAnswer;
 
-            return (
-              <button
-                key={option}
-                type="button"
-                className="btn btn-quiet min-h-[72px] text-xl font-reader"
-                style={
-                  isAnswer
-                    ? { borderColor: 'var(--nr-success)', background: '#eaf6ef' }
-                    : chosenWrong
-                      ? { opacity: 0.55 }
-                      : undefined
-                }
-                onClick={() => void answer(option)}
-                disabled={result !== null}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  className="btn btn-quiet min-h-[72px] text-xl font-reader"
+                  style={
+                    isAnswer
+                      ? { borderColor: 'var(--nr-success)', background: '#eaf6ef' }
+                      : chosenWrong
+                        ? { opacity: 0.55 }
+                        : undefined
+                  }
+                  onClick={() => void answer(option)}
+                  disabled={result !== null}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {result && (
@@ -242,13 +289,47 @@ export function PracticeSession({ onFinish }: { onFinish: () => void }) {
           }
         >
           <h2 className="text-lg font-semibold mb-2">
-            {result.isCorrect ? 'That is the one' : 'Not this time'}
+            {result.spelling
+              ? result.spelling.verdict === 'correct'
+                ? 'Spelled right'
+                : result.spelling.verdict === 'nearly'
+                  ? 'Very close'
+                  : 'Not quite'
+              : result.isCorrect
+                ? 'That is the one'
+                : 'Not this time'}
           </h2>
           <p className="leading-relaxed mb-4">
-            {result.isCorrect
-              ? 'Well done.'
-              : `It was ${result.correctAnswer ?? 'the other one'}. Have a look at it again.`}
+            {result.spelling
+              ? result.spelling.message
+              : result.isCorrect
+                ? 'Well done.'
+                : `It was ${result.correctAnswer ?? 'the other one'}. Have a look at it again.`}
           </p>
+
+          {result.spelling && (
+            <p
+              className="font-reader text-2xl tracking-wide mb-4"
+              aria-label={`The word is ${result.correctAnswer ?? ''}`}
+            >
+              {result.spelling.letters.map((entry, position) => (
+                <span
+                  key={position}
+                  style={{
+                    color: entry.correct ? 'var(--nr-success)' : 'var(--nr-danger)',
+                    textDecoration: entry.correct ? 'none' : 'underline',
+                  }}
+                >
+                  {entry.letter}
+                </span>
+              ))}
+              {result.spelling.syllables.length > 1 && (
+                <span className="block text-sm text-muted mt-2 tracking-normal">
+                  In parts: {result.spelling.syllables.join('‐')}
+                </span>
+              )}
+            </p>
+          )}
           <div className="flex flex-wrap gap-3 items-center">
             <button type="button" className="btn" onClick={next}>
               {index + 1 >= exercises.length ? 'Finish' : 'Next'}

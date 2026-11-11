@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { analyticsTimelineQuerySchema } from '@neuroread/shared';
+import {
+  DEFAULT_DAILY_GOAL_MINUTES,
+  analyticsTimelineQuerySchema,
+  dailyGoalProgress,
+  evaluateBadges,
+} from '@neuroread/shared';
 import { prisma } from '../db.js';
 import { currentUser, handler, requireAuth, validateQuery } from '../http/middleware.js';
 
@@ -164,6 +169,68 @@ export function analyticsRouter(): Router {
             entry.attempts === 0 ? null : Math.round((entry.correct / entry.attempts) * 100),
         })),
       });
+    }),
+  );
+
+  /**
+   * Today's goal and the badges earned so far.
+   *
+   * Everything is derived from the reader's own rows on the way out rather
+   * than stored, so a badge cannot drift out of step with what actually
+   * happened, and nothing has to be backfilled when a badge is added.
+   */
+  router.get(
+    '/rewards',
+    handler(async (req, res) => {
+      const me = currentUser(req);
+
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const [
+        preference,
+        todaySessions,
+        allSessions,
+        documentCount,
+        practiceAttempts,
+        wordsTracked,
+        simplifiedCount,
+      ] = await Promise.all([
+        prisma.userPreference.findUnique({ where: { userId: me.id } }),
+        prisma.readingSession.findMany({
+          where: { userId: me.id, startedAt: { gte: startOfToday } },
+          select: { durationSec: true },
+        }),
+        prisma.readingSession.findMany({
+          where: { userId: me.id },
+          select: { durationSec: true, completed: true, startedAt: true },
+        }),
+        prisma.document.count({ where: { userId: me.id, deletedAt: null } }),
+        prisma.practiceAttempt.count({ where: { userId: me.id } }),
+        prisma.wordDifficulty.count({ where: { userId: me.id } }),
+        prisma.documentVersion.count({
+          where: { kind: 'SIMPLIFIED', document: { userId: me.id } },
+        }),
+      ]);
+
+      const secondsToday = todaySessions.reduce((sum, session) => sum + session.durationSec, 0);
+      const goal = dailyGoalProgress(
+        preference?.dailyGoalMinutes ?? DEFAULT_DAILY_GOAL_MINUTES,
+        secondsToday,
+      );
+
+      const badges = evaluateBadges({
+        documentCount,
+        sessionsCompleted: allSessions.filter((session) => session.completed).length,
+        totalReadingSeconds: allSessions.reduce((sum, session) => sum + session.durationSec, 0),
+        practiceAttempts,
+        wordsTracked,
+        streakDays: countStreak(allSessions.map((session) => session.startedAt)),
+        simplifiedCount,
+        goalMetToday: goal.met,
+      });
+
+      res.json({ goal, badges });
     }),
   );
 

@@ -2,6 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
+// Resolved once, at config load, and logged. A silently wrong proxy target
+// looks exactly like a missing route: the request 404s and nothing says why.
+const apiPort = process.env.API_PORT ?? '4000';
+console.log(`[vite] proxying /api to http://localhost:${apiPort}`);
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -20,7 +25,7 @@ export default defineConfig({
       // API_PORT lets a second instance run alongside the first, which matters
       // when the usual port is already taken.
       '/api': {
-        target: `http://localhost:${process.env.API_PORT ?? '4000'}`,
+        target: `http://localhost:${apiPort}`,
         changeOrigin: true,
       },
     },

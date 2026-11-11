@@ -1,4 +1,5 @@
 import {
+  DAILY_GOAL_OPTIONS,
   READER_FONT_FAMILIES,
   READER_LIMITS,
   contrastRatio,
@@ -264,6 +265,29 @@ export function ReadingSettingsPage() {
               {ratio === null ? 'Pick a colour' : `Contrast ${ratio.toFixed(1)} to 1`}
             </p>
             <p className="m-0">{contrastMessage(verdict)}</p>
+          </div>
+
+          <h3 className="text-base font-semibold mt-6 mb-3">Your daily goal</h3>
+          <div className="mb-5">
+            <label htmlFor="daily-goal" className="field-label">
+              Minutes of reading a day
+            </label>
+            <select
+              id="daily-goal"
+              className="input"
+              value={prefs.dailyGoalMinutes}
+              onChange={(e) => void update({ dailyGoalMinutes: Number(e.target.value) })}
+            >
+              {DAILY_GOAL_OPTIONS.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes} minutes
+                </option>
+              ))}
+            </select>
+            <p className="field-hint">
+              Yours to set, and to change whenever you like. A missed day is not counted against
+              you.
+            </p>
           </div>
 
           <h3 className="text-base font-semibold mt-6 mb-3">Reading helpers</h3>

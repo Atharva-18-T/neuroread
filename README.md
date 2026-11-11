@@ -173,6 +173,7 @@ functions that are both on OWASP's recommended list.
 | [Project plan](docs/NeuroRead_AI_Project_Plan.md) | Scope, enhancements, milestones, risks, open decisions |
 | [ER diagram](docs/ERD.md)                         | All 16 models and the reasoning behind them            |
 | [API contract](docs/API_CONTRACT.md)              | Every endpoint, its schema and its error codes         |
+| [Features](docs/FEATURES.md)                      | What is built, and where each feature lives            |
 | [Wireframes](docs/WIREFRAMES.md)                  | All 18 routes plus two mobile screens, for review      |
 | Client brief                                      | `NeuroRead_AI_Client_Project_Brief_for_Developer.docx` |
 
