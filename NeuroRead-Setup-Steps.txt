@@ -1,0 +1,200 @@
+NEUROREAD AI - SETUP AND RUN
+Repository: https://github.com/surajthalange/neuroread-ai
+
+------------------------------------------------------------------
+BEFORE YOU START
+------------------------------------------------------------------
+
+You need Node.js version 20 or newer. To check:
+
+    node -v
+
+If that prints something lower than v20, or an error, install the LTS
+version from https://nodejs.org first.
+
+You do NOT need to install PostgreSQL.
+You do NOT need any API key or paid account.
+The whole application runs offline.
+
+
+------------------------------------------------------------------
+STEP 1 - CLONE THE REPOSITORY
+------------------------------------------------------------------
+
+    git clone https://github.com/surajthalange/neuroread-ai.git
+
+    cd neuroread-ai
+
+The repository is private, so accept the GitHub invitation first. If
+you have not accepted it, the clone fails with "repository not found"
+rather than a permissions message.
+
+
+------------------------------------------------------------------
+STEP 2 - INSTALL
+------------------------------------------------------------------
+
+    npm install
+
+This takes a few minutes and downloads a few hundred megabytes: a
+PostgreSQL build and a browser used by the tests. It looks like it has
+frozen when it has not. Let it finish.
+
+
+------------------------------------------------------------------
+STEP 3 - START THE DATABASE (leave this window open)
+------------------------------------------------------------------
+
+    npm run db:local
+
+This downloads and runs a real PostgreSQL from inside the project
+folder. The first run is slow; later ones are quick.
+
+When it is ready it prints a line like:
+
+    DATABASE_URL=postgresql://neuroread:neuroread@localhost:55432/neuroread?schema=public
+
+Copy that whole line. Step 4 needs it.
+
+Leave this window running. Closing it stops the database.
+
+
+------------------------------------------------------------------
+STEP 4 - CREATE YOUR SETTINGS FILE
+------------------------------------------------------------------
+
+In the project folder there is a file called ".env.example".
+Make a copy of it named ".env" (same folder).
+
+On Windows PowerShell:
+
+    Copy-Item .env.example .env
+
+On macOS or Linux:
+
+    cp .env.example .env
+
+Now open ".env" in a text editor and set two values.
+
+(a) DATABASE_URL
+    Replace the existing line with the one you copied in step 3.
+
+(b) SESSION_SECRET
+    Any long random string. To generate one, run:
+
+    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+    Copy the output and paste it after SESSION_SECRET=
+
+Save the file. It is ignored by git, so your values stay on your
+machine and are never uploaded.
+
+
+------------------------------------------------------------------
+STEP 5 - CREATE THE TABLES AND DEMO DATA
+------------------------------------------------------------------
+
+Open a SECOND terminal window in the same folder. Leave the database
+window from step 3 alone.
+
+    npm run db:deploy
+
+    npm run db:seed
+
+The second command prints the demo account to sign in with.
+
+
+------------------------------------------------------------------
+STEP 6 - RUN IT
+------------------------------------------------------------------
+
+    npm run dev
+
+Then open your browser at:
+
+    http://localhost:5173
+
+Sign in with:
+
+    Email:    demo@neuroread.test
+    Password: read-with-me-today
+
+
+------------------------------------------------------------------
+WHAT YOU SHOULD SEE
+------------------------------------------------------------------
+
+The demo account has three documents, two weeks of reading history,
+words queued for practice, and some badges already earned, so every
+feature has something to show.
+
+Where each feature lives:
+
+  Reading settings    /settings/reading
+    Font, size, spacing, line length, colours, syllable splitting,
+    the reading ruler, speech speed and voice, daily goal.
+
+  Add reading         /import
+    Paste text, or add a PDF, Word file or photograph. Files are read
+    inside your browser and never uploaded.
+
+  The reader          open any document from the library
+    Read aloud with word highlighting, the focus ruler, and the Ask
+    panel for simplify, summarise, questions and highlights. Click a
+    single word to look it up.
+
+  Practice            /practice
+    Daily goal, badges, spelling practice and comprehension questions
+    built from your own documents.
+
+  Progress            /progress
+    Time read, reading pace, practice accuracy, and how much simpler
+    the simplified passages came out.
+
+The AI features use a built-in offline version by default, so they
+work with no API key and no internet connection.
+
+
+------------------------------------------------------------------
+IF SOMETHING DOES NOT START
+------------------------------------------------------------------
+
+"Port already in use"
+    Something else is using port 4000 or 5173. Set PORT in your .env
+    file for the API, then start the client with:
+
+        API_PORT=<that port> npm run dev
+
+    The client prints which API it is connecting to when it starts.
+
+"Cannot reach the database" / connection refused
+    Check the step 3 window is still running, and that DATABASE_URL in
+    your .env matches the line it printed exactly.
+
+"The schema is not empty"
+    The tables already exist. Skip to npm run db:seed.
+
+The tests refuse to run
+    That is deliberate. They delete every row, so they only run
+    against a database whose name contains the word "test".
+
+
+------------------------------------------------------------------
+USEFUL COMMANDS
+------------------------------------------------------------------
+
+    npm run dev          Run the API and the client together
+    npm run db:local     Start the local database
+    npm run db:seed      Reset the demo account and its data
+    npm test             Run the test suite
+    npm run verify       Everything the CI checks, in one command
+    npm run build        Production build of the client
+
+
+------------------------------------------------------------------
+NOTE ON COPYING COMMANDS
+------------------------------------------------------------------
+
+Copy commands from this plain text file rather than retyping them.
+If you copy from a word processor, check that quote marks have not
+been turned into curly quotes, which will make the command fail.
