@@ -195,18 +195,32 @@ export function authRouter(config: Env): Router {
 
   router.post(
     '/reset-password',
+    // Unauthenticated and expensive: every call hashes a password. Without a
+    // limit, anyone can spend this server's CPU by posting junk tokens. The
+    // other three password endpoints were already limited; this one was not.
+    authRateLimiter,
     validateBody(resetPasswordRequestSchema),
     handler(async (req, res) => {
       const { token, password } = req.body as { token: string; password: string };
       const tokenHash = hashToken(token);
 
-      // Hashing is slow, so do it before opening the transaction rather than
-      // holding row locks for the duration.
-      const passwordHash = await hashPassword(password);
-
       const expired = AppError.validation(
         'This link has expired or has already been used. Please request a new one.',
       );
+
+      // A cheap read before the expensive part. Hashing a password costs one
+      // scrypt, so hashing before knowing the token is plausible would let an
+      // unauthenticated caller burn CPU with junk tokens. This read is only a
+      // filter and is deliberately not trusted: the conditional update below
+      // is what actually makes the token single-use.
+      const candidate = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+      if (!candidate || candidate.usedAt !== null || candidate.expiresAt.getTime() <= Date.now()) {
+        throw expired;
+      }
+
+      // Hashed before the transaction opens, so scrypt never runs while this
+      // request is holding row locks.
+      const passwordHash = await hashPassword(password);
 
       const user = await prisma.$transaction(async (tx) => {
         // Claim the token with a conditional write rather than reading it and

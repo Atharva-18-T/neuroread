@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NeuroRead">
+  <rect width="64" height="64" fill="#1c5753"/>
+  <path d="M18 24h12a4 4 0 0 1 4 4v16a4 4 0 0 0-4-3H18z" fill="#fbf7ef"/>
+  <path d="M46 24H34a4 4 0 0 0-4 4v16a4 4 0 0 1 4-3h12z" fill="#7cc5c0"/>
+</svg>

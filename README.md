@@ -15,18 +15,19 @@ Final-year B.Tech (CSE) project · Project owner: Atharva Keshavrao Thalange
 
 ## Status
 
-**Milestone 2 of 6 — core platform.** Accounts, sessions, reader preferences
-and pasted documents work end to end. Speech and the focus ruler arrive in M3,
-file import and OCR in M4.
+**All six milestones are built.** Reading, speech, document import, OCR, the AI
+assistant, practice and progress all work end to end. What is not done is the
+deployment: that needs a hosting account and a database, which only the project
+owner can create.
 
-| Milestone | Scope                                                              | State       |
-| --------- | ------------------------------------------------------------------ | ----------- |
-| M1        | Design system, screen map, ER diagram, API contract, repo + CI     | done        |
-| M2        | Landing, auth, dashboard, reader shell, preferences, first deploy  | in progress |
-| M3        | Text-to-speech, highlighting, focus ruler, syllables, themes       | not started |
-| M4        | PDF/DOCX extraction, OCR, extraction review, library               | not started |
-| M5        | AI simplify/summarize/explain/ask, generated questions, practice   | not started |
-| M6        | Analytics, PWA offline, accessibility and security passes, release | not started |
+| Milestone | Scope                                                              | State               |
+| --------- | ------------------------------------------------------------------ | ------------------- |
+| M1        | Design system, screen map, ER diagram, API contract, repo + CI     | done                |
+| M2        | Landing, auth, dashboard, reader shell, preferences, first deploy  | done                |
+| M3        | Text-to-speech, highlighting, focus ruler, syllables, themes       | done                |
+| M4        | PDF/DOCX extraction, OCR, extraction review, library               | done                |
+| M5        | AI simplify/summarize/explain/ask, generated questions, practice   | done                |
+| M6        | Analytics, PWA offline, accessibility and security passes, release | built; not deployed |
 
 Full plan: [docs/NeuroRead_AI_Project_Plan.md](docs/NeuroRead_AI_Project_Plan.md)
 
@@ -55,10 +56,21 @@ Generate a session secret:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Create the database tables:
+Create the database tables, and a demo account to look at:
 
 ```bash
-npm run db:migrate
+npm run db:push
+```
+
+```bash
+npm run db:seed
+```
+
+No PostgreSQL to hand? One command downloads and runs a real one from inside the
+project, so nothing has to be installed:
+
+```bash
+npm run db:local
 ```
 
 Run both the API and the client:

@@ -4,9 +4,13 @@ import helmet from 'helmet';
 import { API } from '@neuroread/shared';
 import { errorHandler, notFoundHandler } from './http/errors.js';
 import { attachUser } from './http/middleware.js';
+import { aiRouter } from './routes/ai.js';
+import { analyticsRouter } from './routes/analytics.js';
 import { authRouter } from './routes/auth.js';
 import { documentsRouter } from './routes/documents.js';
+import { practiceRouter } from './routes/practice.js';
 import { preferencesRouter } from './routes/preferences.js';
+import { progressRouter, readingSessionsRouter } from './routes/reading.js';
 import type { Env } from './env.js';
 
 /**
@@ -63,9 +67,11 @@ export function createApp(config: Env): Express {
   app.use('/api/auth', authRouter(config));
   app.use('/api/preferences', preferencesRouter());
   app.use('/api/documents', documentsRouter());
-  // app.use('/api/ai', aiRouter)                  M5
-  // app.use('/api/practice', practiceRouter)      M5
-  // app.use('/api/analytics', analyticsRouter)    M6
+  app.use('/api/ai', aiRouter(config));
+  app.use('/api/practice', practiceRouter());
+  app.use('/api/analytics', analyticsRouter());
+  app.use('/api/reading-sessions', readingSessionsRouter());
+  app.use('/api/progress', progressRouter());
 
   app.use('/api', notFoundHandler);
   app.use(errorHandler);

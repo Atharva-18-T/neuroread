@@ -135,3 +135,19 @@ export function readingEaseLabel(fleschReadingEase: number): string {
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Flesch-Kincaid is a formula, not a bounded scale: a sentence long enough
+ * will score 25, and "reading grade 25" is meaningless to a reader. The number
+ * stays unclamped in the database, because that is the measurement, but
+ * anything shown to a person is clamped to the range the scale was built for.
+ */
+export const MIN_DISPLAY_GRADE = 1;
+export const MAX_DISPLAY_GRADE = 18;
+
+export function gradeLabel(grade: number | null): string {
+  if (grade === null) return 'not measured';
+  const rounded = Math.round(grade);
+  if (rounded > MAX_DISPLAY_GRADE) return `${MAX_DISPLAY_GRADE}+`;
+  return String(Math.max(MIN_DISPLAY_GRADE, rounded));
+}

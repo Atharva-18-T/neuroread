@@ -24,6 +24,34 @@ export function app(): Express {
   return createApp(testEnv);
 }
 
+/**
+ * Refuses to touch a database that is not obviously a scratch one.
+ *
+ * resetDatabase() deletes every user, which cascades to everything. Pointed at
+ * a development database it destroys the demo account and any real work —
+ * which is exactly what happened once during development, silently, because
+ * the tests and the running app shared one database. The name has to say
+ * "test".
+ */
+function assertScratchDatabase(): void {
+  const url = testEnv.DATABASE_URL;
+  let name: string;
+
+  try {
+    name = new URL(url).pathname.replace(/^\//, '');
+  } catch {
+    throw new Error('DATABASE_URL is not a valid URL, so the tests cannot check it is safe.');
+  }
+
+  if (!/test/i.test(name)) {
+    throw new Error(
+      `Refusing to run destructive tests against the database "${name}". ` +
+        'These tests delete every row. Point DATABASE_URL at a throwaway database ' +
+        'whose name contains "test".',
+    );
+  }
+}
+
 export async function databaseAvailable(): Promise<boolean> {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -38,6 +66,7 @@ export async function databaseAvailable(): Promise<boolean> {
  * no user, so it is cleared separately.
  */
 export async function resetDatabase(): Promise<void> {
+  assertScratchDatabase();
   await prisma.practiceExercise.deleteMany();
   await prisma.user.deleteMany();
 }

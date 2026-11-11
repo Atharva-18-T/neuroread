@@ -25,6 +25,8 @@
     "db:generate": "prisma generate --schema server/prisma/schema.prisma",
     "db:validate": "prisma validate --schema server/prisma/schema.prisma",
     "db:migrate": "prisma migrate dev --schema server/prisma/schema.prisma",
+    "db:push": "prisma db push --schema server/prisma/schema.prisma",
+    "db:local": "tsx scripts/local-db.ts",
     "db:studio": "prisma studio --schema server/prisma/schema.prisma",
     "db:seed": "tsx server/prisma/seed.ts",
     "verify": "npm run format:check && npm run typecheck && npm run db:validate && npm run test"
@@ -34,6 +36,7 @@
     "@typescript-eslint/eslint-plugin": "8.13.0",
     "@typescript-eslint/parser": "8.13.0",
     "concurrently": "9.1.0",
+    "embedded-postgres": "^17.9.0-beta.17",
     "eslint": "8.57.1",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "5.0.0",

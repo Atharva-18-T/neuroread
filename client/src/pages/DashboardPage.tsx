@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { API, type DocumentSummary } from '@neuroread/shared';
+import { gradeLabel, API, type DocumentSummary } from '@neuroread/shared';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
 
@@ -144,10 +144,7 @@ export function DashboardPage() {
                     <span className="block text-sm text-muted mt-0.5">
                       {sourceLabel(doc.sourceType)} &middot; {doc.wordCount.toLocaleString()} words
                       {doc.fleschKincaidGrade !== null && (
-                        <>
-                          {' '}
-                          &middot; reading grade {Math.max(1, Math.round(doc.fleschKincaidGrade))}
-                        </>
+                        <> &middot; reading grade {gradeLabel(doc.fleschKincaidGrade)}</>
                       )}
                     </span>
                   </span>

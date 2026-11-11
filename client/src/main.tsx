@@ -11,3 +11,18 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 );
+
+/**
+ * Offline support (E6). Registered only for the built app: in development a
+ * service worker caches the very files that are changing, which makes edits
+ * appear not to take.
+ */
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+      // Offline is an enhancement; failing to register it is not worth
+      // interrupting anyone over.
+      console.warn('Offline support is unavailable', error);
+    });
+  });
+}

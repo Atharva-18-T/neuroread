@@ -240,7 +240,12 @@ describe.skipIf(!hasDb)('auth (needs a database)', () => {
      */
     async function plantToken(
       userId: string,
-      { token = `reset-${Math.random().toString(36).slice(2)}`, expiresInMs = 60 * 60 * 1000 } = {},
+      {
+        token = `reset-${Math.random().toString(36).slice(2)}${Math.random()
+          .toString(36)
+          .slice(2)}`,
+        expiresInMs = 60 * 60 * 1000,
+      } = {},
     ) {
       await prisma.passwordResetToken.create({
         data: {

@@ -25,3 +25,6 @@ npm-debug.log*
 
 playwright-report/
 test-results/
+
+# Local throwaway PostgreSQL (npm run db:local)
+.local-postgres/

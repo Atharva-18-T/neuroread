@@ -17,14 +17,31 @@ export default defineConfig({
     proxy: {
       // In development the API lives on its own port; in production the server
       // serves this build from the same origin, so no proxy is involved.
+      // API_PORT lets a second instance run alongside the first, which matters
+      // when the usual port is already taken.
       '/api': {
-        target: 'http://localhost:4000',
+        target: `http://localhost:${process.env.API_PORT ?? '4000'}`,
         changeOrigin: true,
       },
     },
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    // Source maps are off for the production build. Together with the PDF,
+    // DOCX and OCR libraries they produced several multi-megabyte map files,
+    // and minifying that much at once crashed esbuild's worker outright. They
+    // also tripled the size of a deploy that has to fit a free tier.
+    sourcemap: false,
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        // Keeps the libraries that change rarely in their own chunks, so a
+        // code change does not invalidate the reader's cached copy of them.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          query: ['@tanstack/react-query'],
+        },
+      },
+    },
   },
 });
