@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 
 /**
@@ -48,12 +49,48 @@ export async function startLocalDatabase(): Promise<EmbeddedPostgres> {
   return postgres;
 }
 
+/**
+ * True when this file is the script node was asked to run.
+ *
+ * Comparing `import.meta.url` to `process.argv[1]` as strings does not work:
+ * the URL is percent-encoded, so a project path containing a space or an
+ * apostrophe never matches and the launcher below silently does nothing —
+ * `npm run db:local` exits 0, prints not a word, and starts no database.
+ * Converting the URL back to a path first makes the comparison honest.
+ */
+function runningDirectly(): boolean {
+  if (!process.argv[1]) return false;
+
+  try {
+    return resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
 // Run directly: start it and stay up until interrupted.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'))) {
+if (runningDirectly()) {
   startLocalDatabase()
-    .then(() => {
-      console.log(`Local PostgreSQL is up.\n\n  DATABASE_URL=${LOCAL_DATABASE_URL}\n`);
-      console.log('Leave this running. Press Ctrl+C to stop it.');
+    .then((postgres) => {
+      console.log(`\nLocal PostgreSQL is up.\n`);
+      console.log(`  DATABASE_URL=${LOCAL_DATABASE_URL}\n`);
+      console.log('Copy that line into your local settings file, then run the app in');
+      console.log('another terminal. Leave this running; Ctrl+C stops it.\n');
+
+      // The keep-alive matters. embedded-postgres leaves no handle that keeps
+      // the event loop busy, so without it node exits the moment the promise
+      // settles and takes the database down with it — the script looks like it
+      // worked, and then nothing can connect.
+      const heartbeat = setInterval(() => undefined, 1 << 30);
+
+      const shutDown = () => {
+        clearInterval(heartbeat);
+        console.log('\nStopping the database.');
+        void postgres.stop().finally(() => process.exit(0));
+      };
+
+      process.on('SIGINT', shutDown);
+      process.on('SIGTERM', shutDown);
     })
     .catch((error: unknown) => {
       console.error('Could not start the local database', error);

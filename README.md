@@ -35,28 +35,47 @@ Full plan: [docs/NeuroRead_AI_Project_Plan.md](docs/NeuroRead_AI_Project_Plan.md
 
 ## Getting started
 
-Requires **Node 20 or newer** (developed on 22) and a PostgreSQL database. The
-free tier at [Neon](https://neon.tech) or [Supabase](https://supabase.com) is
-enough.
+Requires **Node 20 or newer** (developed on 22). Everything else is installed
+by the steps below. Follow them in order.
+
+### 1. Install
 
 ```bash
 npm install
 ```
 
-Create your `.env` from the template and fill in `DATABASE_URL` and
-`SESSION_SECRET`:
+### 2. Get a database
+
+No PostgreSQL on your machine? This downloads and runs a real one from inside
+the project — nothing to install, nothing to configure. Give it its own
+terminal and leave it running:
 
 ```bash
-cp .env.example .env
+npm run db:local
 ```
 
-Generate a session secret:
+It prints a `DATABASE_URL=` line. Copy that line; step 3 needs it.
+
+Prefer a hosted database? The free tier at [Neon](https://neon.tech) or
+[Supabase](https://supabase.com) is plenty. Use the connection string it gives
+you instead.
+
+### 3. Create your settings file
+
+Copy `.env.example` to `.env` in the project root, then set two values in it:
+
+- `DATABASE_URL` — the line from step 2
+- `SESSION_SECRET` — any long random string. To generate one:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Create the database tables, and a demo account to look at:
+`.env` is ignored by git, so your values stay on your machine.
+
+### 4. Create the tables and a demo account
+
+In a second terminal:
 
 ```bash
 npm run db:deploy
@@ -66,22 +85,31 @@ npm run db:deploy
 npm run db:seed
 ```
 
-No PostgreSQL to hand? One command downloads and runs a real one from inside the
-project, so nothing has to be installed:
+The seed prints the demo email and password to sign in with.
 
-```bash
-npm run db:local
-```
-
-Run both the API and the client:
+### 5. Run it
 
 ```bash
 npm run dev
 ```
 
+`AI_PROVIDER` defaults to `mock`, so nothing needs an API key and the whole
+application works with no network.
+
+### If something will not start
+
+- **Port already in use** — something else is on 4000 or 5173. Set `PORT` in
+  your settings file for the API, and start the client with
+  `API_PORT=<that port> npm run dev`. The client logs which API it proxies to.
+- **Cannot reach the database** — check the `npm run db:local` terminal is
+  still running, and that `DATABASE_URL` matches the line it printed.
+- **`db:deploy` says the schema is not empty** — the tables are already there.
+  Carry on to the seed.
+- **Tests refuse to run** — that is deliberate. They delete every row, so they
+  only run against a database whose name contains `test`.
+
 The client is on <http://localhost:5173> and the API on
-<http://localhost:4000>. `AI_PROVIDER` defaults to `mock`, so nothing needs an
-API key to run.
+<http://localhost:4000>.
 
 ---
 
