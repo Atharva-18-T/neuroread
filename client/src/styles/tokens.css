@@ -121,19 +121,15 @@
   --nr-focus: #6fb4ff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not([data-ui-theme='light']) {
-    --nr-bg: #0f1317;
-    --nr-surface: #171c21;
-    --nr-surface-raised: #1f252b;
-    --nr-border: #2d353d;
-    --nr-text: #e8edf2;
-    --nr-text-muted: #a8b2bc;
-    --nr-accent: var(--nr-teal-300);
-    --nr-accent-contrast: #0f1317;
-    --nr-focus: #6fb4ff;
-  }
-}
+/*
+ * The application is light unless someone asks for dark.
+ *
+ * It used to follow prefers-color-scheme, which meant anyone whose computer
+ * was set to dark got a dark application whether or not they wanted one here.
+ * A reading tool is not the place to inherit that decision: the surface people
+ * actually read on has its own separate setting, and the chrome around it
+ * should stay predictable. Dark is still a click away, in the header.
+ */
 
 /* --------------------------------------------------------------------------
    Reader presets. The CUSTOM theme leaves --reader-fg/bg to the user's own

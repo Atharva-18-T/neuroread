@@ -2,6 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { App } from './App.js';
+import { applyAppTheme, readStoredTheme } from './lib/app-theme.js';
+
+// Applied before the first render, so a reader who chose dark never sees a
+// flash of light first.
+applyAppTheme(readStoredTheme());
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');

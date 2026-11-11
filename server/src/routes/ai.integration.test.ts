@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import request from 'supertest';
 import { createApp } from '../app.js';
 import { loadEnv } from '../env.js';
 import { databaseAvailable, registerUser, resetDatabase } from '../test/helpers.js';
