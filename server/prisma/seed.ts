@@ -23,8 +23,8 @@ import { hashPassword } from '../src/auth/password.js';
 
 const prisma = new PrismaClient();
 
-const DEMO_EMAIL = 'demo@neuroread.test';
-const DEMO_PASSWORD = 'read-with-me-today';
+const DEMO_EMAIL = 'atharavthalange18@gmail.com';
+const DEMO_PASSWORD = 'atharva1810';
 
 const DOCUMENTS = [
   {
@@ -92,7 +92,7 @@ async function main() {
 
   const user = await prisma.user.create({
     data: {
-      name: 'Demo Reader',
+      name: 'Atharva',
       email: DEMO_EMAIL,
       passwordHash: await hashPassword(DEMO_PASSWORD),
       preference: {
